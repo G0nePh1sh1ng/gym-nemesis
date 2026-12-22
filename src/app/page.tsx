@@ -10,14 +10,15 @@ export default function Home() {
       <main className="page-width">
         <section className="hero">
           <div>
-            <p className="eyebrow">A thoughtful starting point</p>
+            <p className="eyebrow">A little gym banter, on your terms</p>
             <h1>
-              Make your training data <span>mean more.</span>
+              Your sets did the work. <span>We bring the punchline.</span>
             </h1>
             <p className="hero-copy">
-              Rep Ledger is a clean, privacy-first starter for building useful tools
-              around your Hevy training history. Start with a working demo, then connect
-              an account when your integration is ready.
+              Roast Agent is an opt-in concept for playful AI roasts of your real sets,
+              with a weekly recap card. You preview and approve any text before it can
+              be written to a workout description. Nothing is generated or written by
+              this scaffold.
             </p>
             <div className="action-row">
               <Link className="button" href="/dashboard">
@@ -31,7 +32,7 @@ export default function Home() {
               className="muted-copy"
               style={{ marginTop: "1rem", fontSize: "0.75rem" }}
             >
-              Demo data is local and fictional. No account is needed to explore.
+              Fictional demo data only. No account is needed to explore.
             </p>
           </div>
 
@@ -40,7 +41,7 @@ export default function Home() {
             className="preview-card"
           >
             <div className="preview-topline">
-              <p className="preview-title">Training overview</p>
+              <p className="preview-title">Weekly roast preview</p>
               <span className="tag tag-live">
                 <span aria-hidden="true" className="tag-dot" />
                 SAMPLE DATA
@@ -73,29 +74,29 @@ export default function Home() {
           </aside>
         </section>
 
-        <section aria-label="Starter features" className="feature-strip">
+        <section aria-label="Roast Agent concept" className="feature-strip">
           <article className="feature">
-            <p className="eyebrow">01 / Analyze</p>
-            <h2>Small, tested training metrics</h2>
+            <p className="eyebrow">01 / Opt in</p>
+            <h2>Humor you choose</h2>
             <p>
-              Start with estimated 1RM, working volume, and sets by muscle. Extend the
-              analytics without coupling them to the UI.
+              Roasts are an explicit opt-in, with tone and boundaries controlled by the
+              athlete.
             </p>
           </article>
           <article className="feature">
-            <p className="eyebrow">02 / Connect</p>
-            <h2>Keep secrets on the server</h2>
+            <p className="eyebrow">02 / Approve</p>
+            <h2>Review before any write</h2>
             <p>
-              OAuth configuration and encrypted session handling stay on the server. The
-              browser never receives an access token.
+              Generated text stays a draft until the athlete approves a specific
+              workout-description update.
             </p>
           </article>
           <article className="feature">
-            <p className="eyebrow">03 / Build</p>
-            <h2>Designed for your next idea</h2>
+            <p className="eyebrow">03 / Recap</p>
+            <h2>A weekly card, if you want it</h2>
             <p>
-              App Router, strict TypeScript, responsive states, tests, and CI are ready
-              before you add product features.
+              A lighthearted weekly card is planned as an optional private recap, never
+              an automatic public post.
             </p>
           </article>
         </section>

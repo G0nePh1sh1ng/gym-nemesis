@@ -1,9 +1,13 @@
-# Rep Ledger - Hevy Labs starter
+# Roast Agent - Opt-in set roasts
 
-A privacy-first, deployable starting point for Hevy training-data apps. It gives
-you a polished responsive shell, server-side OAuth scaffolding, a typed Hevy
-workout-events client, incremental sync primitives, transparent training
-metrics, fictional demo data, and CI. It is scaffolding, not a finished product.
+Roast Agent is a playful concept for opt-in AI roasts of an athlete's real sets,
+with an optional weekly card. Any proposed workout-description update must be
+previewed and explicitly approved. This repository is scaffolding only; it does
+not generate roasts or write to Hevy.
+
+The starter provides a responsive shell, server-side OAuth scaffolding, a typed
+Hevy workout-events client, incremental sync primitives, transparent training
+metrics, fictional demo data, and CI.
 
 No Hevy logos or brand assets are included.
 
@@ -108,7 +112,8 @@ pnpm build
 
 ## Screenshots
 
-Add three product screenshots here before submission:
+Add three product screenshots here before submission (the current UI is a
+scaffold preview, not the finished Roast Agent experience):
 
 1. Landing page - `docs/screenshots/landing.png`
 2. Dashboard - `docs/screenshots/dashboard.png`
@@ -118,7 +123,8 @@ Add three product screenshots here before submission:
 
 1. Open the deployed live link in a private browser window.
 2. Visit `/dashboard`; confirm the clearly labeled fictional demo metrics load
-   without an account or credentials.
+   without an account or credentials. AI generation and Hevy writes are not
+   implemented in this scaffold.
 3. Resize to a phone viewport and check the landing, dashboard, and privacy
    pages for horizontal scrolling and readable controls.
 4. Visit `/connect`; verify missing OAuth settings are surfaced without

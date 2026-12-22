@@ -1,5 +1,13 @@
 # Project guide
 
+## Product direction
+
+Roast Agent is an opt-in concept for playful AI roasts of real sets and a
+weekly recap card. Any workout-description write must be previewed and approved
+by the athlete. This repository is scaffolding only; do not implement AI or
+write operations until explicitly requested. Never use workout data to train
+models, and make processing, tone controls, and opt-out clear.
+
 ## Stack and commands
 
 - Next.js App Router, React, strict TypeScript, Tailwind CSS, pnpm
