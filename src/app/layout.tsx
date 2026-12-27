@@ -1,13 +1,12 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Roast Agent | Playful set roasts",
-    template: "%s | Roast Agent",
+    default: "Gym Nemesis | Funniest",
+    template: "%s | Gym Nemesis",
   },
-  description:
-    "An opt-in AI roast concept for Hevy sets, with approval before workout-description writes.",
+  description: "An opt-in rival matched only among users of this app, based on progress against each person own baseline.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -17,3 +16,4 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     </html>
   );
 }
+

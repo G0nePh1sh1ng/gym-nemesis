@@ -1,8 +1,5 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { PageFrame } from "@/components/site-layout";
-
-const bars = [38, 55, 42, 78, 60, 92, 68];
-const days = ["M", "T", "W", "T", "F", "S", "S"];
 
 export default function Home() {
   return (
@@ -10,97 +7,16 @@ export default function Home() {
       <main className="page-width">
         <section className="hero">
           <div>
-            <p className="eyebrow">A little gym banter, on your terms</p>
-            <h1>
-              Your sets did the work. <span>We bring the punchline.</span>
-            </h1>
-            <p className="hero-copy">
-              Roast Agent is an opt-in concept for playful AI roasts of your real sets,
-              with a weekly recap card. You preview and approve any text before it can
-              be written to a workout description. Nothing is generated or written by
-              this scaffold.
-            </p>
+            <p className="eyebrow">Funniest</p>
+            <h1>Gym Nemesis</h1>
+            <p className="hero-copy">An opt-in rival matched only among users of this app, based on progress against each person own baseline. This is a Hevy Labs concept preview; product features are not implemented yet.</p>
             <div className="action-row">
-              <Link className="button" href="/dashboard">
-                Open dashboard <span aria-hidden="true">-&gt;</span>
-              </Link>
-              <Link className="button button-secondary" href="/connect">
-                Connect Hevy
-              </Link>
+              <Link className="button" href="/dashboard">Open concept <span aria-hidden="true">-&gt;</span></Link>
             </div>
-            <p
-              className="muted-copy"
-              style={{ marginTop: "1rem", fontSize: "0.75rem" }}
-            >
-              Fictional demo data only. No account is needed to explore.
-            </p>
           </div>
-
-          <aside
-            aria-label="Sample training dashboard preview"
-            className="preview-card"
-          >
-            <div className="preview-topline">
-              <p className="preview-title">Weekly roast preview</p>
-              <span className="tag tag-live">
-                <span aria-hidden="true" className="tag-dot" />
-                SAMPLE DATA
-              </span>
-            </div>
-            <p
-              className="muted-copy"
-              style={{ marginTop: "0.4rem", fontSize: "0.75rem" }}
-            >
-              Weekly working sets
-            </p>
-            <div aria-hidden="true" className="chart">
-              {bars.map((height, index) => (
-                <div className="chart-column" key={`${days[index]}-${index}`}>
-                  <span className="chart-bar" style={{ height: `${height}%` }} />
-                  <span className="chart-label">{days[index]}</span>
-                </div>
-              ))}
-            </div>
-            <div className="stat-grid">
-              <div className="stat-tile">
-                <span className="stat-value">4</span>
-                <span className="stat-label">sessions this week</span>
-              </div>
-              <div className="stat-tile">
-                <span className="stat-value">+2.5 kg</span>
-                <span className="stat-label">bench estimated 1RM</span>
-              </div>
-            </div>
-          </aside>
-        </section>
-
-        <section aria-label="Roast Agent concept" className="feature-strip">
-          <article className="feature">
-            <p className="eyebrow">01 / Opt in</p>
-            <h2>Humor you choose</h2>
-            <p>
-              Roasts are an explicit opt-in, with tone and boundaries controlled by the
-              athlete.
-            </p>
-          </article>
-          <article className="feature">
-            <p className="eyebrow">02 / Approve</p>
-            <h2>Review before any write</h2>
-            <p>
-              Generated text stays a draft until the athlete approves a specific
-              workout-description update.
-            </p>
-          </article>
-          <article className="feature">
-            <p className="eyebrow">03 / Recap</p>
-            <h2>A weekly card, if you want it</h2>
-            <p>
-              A lighthearted weekly card is planned as an optional private recap, never
-              an automatic public post.
-            </p>
-          </article>
         </section>
       </main>
     </PageFrame>
   );
 }
+
