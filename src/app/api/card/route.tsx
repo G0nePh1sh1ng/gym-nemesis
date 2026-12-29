@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       <div
         style={{
           display: "flex",
-          fontSize: 230,
+          fontSize: 180,
           fontFamily: "Anton",
           lineHeight: 1.15,
         }}
