@@ -6,6 +6,8 @@ const WORKOUT_EVENTS_PATH = "/v1/workouts/events";
 const WORKOUT_EVENTS_PAGE_SIZE = 10;
 const DEFAULT_SINCE = "1970-01-01T00:00:00Z";
 const DEFAULT_MAX_RETRIES = 3;
+/** Quick enough for a long history, gentle on the limit every user shares. */
+const PARALLEL_PAGES = 4;
 
 export class HevyApiError extends Error {
   constructor(
@@ -50,12 +52,18 @@ export async function syncWorkoutEvents(
   const firstPage = await getWorkoutEventsPage(accessToken, { since, page: 1 });
   const events = [...firstPage.events];
 
-  for (let page = 2; page <= firstPage.page_count; page += 1) {
-    const result = await getWorkoutEventsPage(accessToken, { since, page });
-    if (result.page !== page || result.page_count !== firstPage.page_count) {
+  for (let page = 2; page <= firstPage.page_count; page += PARALLEL_PAGES) {
+    const pages = Array.from(
+      { length: Math.min(PARALLEL_PAGES, firstPage.page_count - page + 1) },
+      (_, offset) => page + offset,
+    );
+    const results = await Promise.all(
+      pages.map((number) => getWorkoutEventsPage(accessToken, { since, page: number })),
+    );
+    if (results.some((result) => result.page_count !== firstPage.page_count)) {
       throw new Error("Hevy workout events pagination changed during sync.");
     }
-    events.push(...result.events);
+    events.push(...results.flatMap((result) => result.events));
   }
 
   return {
@@ -81,11 +89,13 @@ async function requestJson<T>(url: URL, accessToken: string): Promise<T> {
       return (await response.json()) as T;
     }
 
-    if (
-      (response.status === 429 || response.status === 503) &&
-      retries < DEFAULT_MAX_RETRIES
-    ) {
-      await delay(getRetryDelay(response.headers.get("retry-after"), retries));
+    // The rate limit window lasts minutes and the 429 names no wait, so retrying
+    // straight away would only fail again.
+    const retryAfter = response.headers.get("retry-after");
+    const canRetry =
+      response.status === 503 || (response.status === 429 && retryAfter !== null);
+    if (canRetry && retries < DEFAULT_MAX_RETRIES) {
+      await delay(getRetryDelay(retryAfter, retries));
       retries += 1;
       continue;
     }

@@ -1,37 +1,47 @@
-﻿# Gym Nemesis product spec
-
-## Status
-Matched rivals and baseline competition.
+# Gym Nemesis product spec
 
 ## User
-TBD.
+
+Someone who logs in Hevy, trains regularly, and would train harder out of spite.
 
 ## Core flow
-TBD.
 
-## Must-have features
-- Opt-in rival matching only among users of this app.
-- Progress scored against each person's own baseline.
-- Ghost rival until enough users join.
-- Trash-talk reports for week, month and year.
-- Consent, rival visibility, leaving and deletion controls.
+1. Connect Hevy with read-only access to workouts.
+2. Pick a ring name from lists, and choose whether to be matched with a real person.
+3. Fight a ghost straight away. Fight a rival once a fair one joins.
+4. Read who won the week, month and year, then share the card.
 
-## Hevy data needed
-Training history used for baseline and progress comparisons.
+## Decisions
+
+- **Score against your own baseline.** Raw totals would always favor the stronger lifter.
+- **One rival, no leaderboard.** Hevy's terms (5 and 6d) restrict sharing scores and
+  combining data across users. A pair who both agreed is the smallest version of this.
+- **Ring names are picked, not typed.** Rivals are strangers, so there is nothing to
+  moderate and no real name to leak.
+- **Weekly cards are stored, workouts are not.** The cards are all a rivalry needs.
+- **Weight class is asked for, not read.** Reading body measurements from Hevy would need
+  another permission and can count as health data.
+- **Jokes are a fixed list.** No cost, no data sent to an AI provider, and nothing cruel
+  can slip out.
+
+## Needs Hevy's approval
+
+Terms clause 5 says sharing a score with another user needs Hevy's approval, the user's
+authorization, and a way to stop. The app has the last two. Ask for the first in the app
+review, and describe the matching plainly.
 
 ## Privacy
-- Minimize collected and stored data.
-- Provide clear access, retention, disconnect and deletion behavior.
-- Do not sell or share Hevy training data outside stated purposes.
-- Use Hevy login and exact read/write permissions once confirmed.
+
+- Permission: `read-workout` only.
+- Disconnecting here deletes every row at once.
+- Removing the app in Hevy deletes the data on the next sync or webhook that is refused.
+- A rival only sees weeks from the match onwards.
 
 ## Out of scope
-- App feature implementation in this scaffold.
-- Unknown OAuth URLs, scopes or rate limits.
-- Hevy writes unless the concept explicitly requires approval and they are added later.
+
+- Writing to Hevy, chat between rivals, leaderboards, email digests.
 
 ## Open questions
-- TBD.
-- Exact OAuth URLs and scopes: TBD.
-- Numeric rate limits: TBD.
 
+- Hosting: needs a server with a persistent disk, or a hosted database.
+- The privacy page needs a contact address before real users join.

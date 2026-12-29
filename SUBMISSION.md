@@ -1,14 +1,24 @@
-﻿# Gym Nemesis
+# Gym Nemesis submission notes
 
-## Category
+**Category:** Funniest Idea
 
-Funniest
+**One line:** Get matched with a lifter your size, fight every week on progress, and read
+the trash talk.
 
-## Concept
+## How to test
 
-An opt-in rival matched only among users of this app, based on progress against each person own baseline.
+1. Open the live link and choose "Watch a sample fight". No account needed.
+2. Choose "Find my nemesis" and connect Hevy. It asks to read workouts and nothing else.
+3. Pick a ring name and enter. With about two months of logged workouts, your ghost fight
+   appears at once.
+4. For a real rival, have a second person of similar strength connect and tick the
+   matching box. The first round is decided after Sunday.
+5. "Your corner" has stop sharing, new rival, and delete everything.
 
-## Status
+## Before submitting
 
-Concept and documentation only. No app features are implemented.
-
+- [ ] Live link on a host with a persistent disk
+- [ ] Hevy app created with the `read-workout` scope, and review requested
+- [ ] Score sharing between rivals described in the review request (terms clause 5)
+- [ ] Contact address added to the privacy page
+- [x] Screenshots in `docs/screenshots/`

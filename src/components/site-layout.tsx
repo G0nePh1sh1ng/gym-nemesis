@@ -1,44 +1,28 @@
 import Link from "next/link";
 
-export function SiteHeader() {
-  return (
-    <header className="site-header">
-      <Link aria-label="Roast Agent home" className="brand" href="/">
-        <span aria-hidden="true" className="brand-mark">
-          R
-        </span>
-        <span>ROAST AGENT</span>
-      </Link>
-      <nav aria-label="Main navigation" className="nav-links">
-        <Link className="optional-link" href="/dashboard">
-          Dashboard
-        </Link>
-        <Link className="optional-link" href="/privacy">
-          Privacy
-        </Link>
-        <Link href="/connect">Connect</Link>
-      </nav>
-    </header>
-  );
-}
-
-export function SiteFooter() {
-  return (
-    <footer className="site-footer">
-      <span>Built as a Hevy Labs starter. No Hevy branding or logos.</span>
-      <Link className="text-link" href="/privacy">
-        Privacy and data
-      </Link>
-    </footer>
-  );
-}
-
 export function PageFrame({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <SiteHeader />
+      <header className="shell flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-4">
+        <Link className="display text-2xl" href="/">
+          Gym Nemesis
+        </Link>
+        <nav aria-label="Main" className="flex gap-5 text-sm font-bold">
+          <Link className="text-link" href="/arena">
+            Arena
+          </Link>
+          <Link className="text-link" href="/join">
+            Your corner
+          </Link>
+          <Link className="text-link" href="/privacy">
+            Privacy
+          </Link>
+        </nav>
+      </header>
       {children}
-      <SiteFooter />
+      <footer className="shell mt-16 border-t border-rule py-6 text-sm text-ink-soft">
+        An independent companion for Hevy. Not made, sponsored or endorsed by Hevy.
+      </footer>
     </>
   );
 }

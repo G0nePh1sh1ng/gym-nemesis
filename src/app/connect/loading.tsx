@@ -1,7 +1,11 @@
-export default function ConnectLoading() {
+import { PageFrame } from "@/components/site-layout";
+
+export default function Loading() {
   return (
-    <main aria-label="Loading connection page" className="page-width content-page">
-      <div className="skeleton" />
-    </main>
+    <PageFrame>
+      <main className="shell py-16" role="status">
+        Loading
+      </main>
+    </PageFrame>
   );
 }

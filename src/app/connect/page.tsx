@@ -1,114 +1,73 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { PageFrame } from "@/components/site-layout";
-import { getMissingOAuthConfiguration } from "@/lib/hevy/config";
+import { getMissingOAuthConfiguration, isDemoMode } from "@/lib/hevy/config";
 
-export const metadata: Metadata = {
-  title: "Connect",
+export const metadata: Metadata = { title: "Connect Hevy" };
+
+const ERRORS: Record<string, string> = {
+  access_denied: "You said no on Hevy's page, so nothing was connected.",
+  invalid_state: "That sign-in expired or was opened twice. Try again.",
+  oauth_error: "Hevy could not finish the sign-in. Try again.",
+  token_exchange_failed: "Hevy did not accept the sign-in. Try again in a minute.",
+  connection_ended:
+    "Hevy says this connection has ended, so your data here was deleted. Connect again to start over.",
 };
 
-const callbackErrors: Record<string, string> = {
-  access_denied: "Hevy access was not approved. You can try connecting again.",
-  invalid_state: "The sign-in request expired or could not be verified. Try again.",
-  missing_code: "The sign-in did not return an authorization code. Try again.",
-  oauth_error: "Hevy could not complete sign-in. Try again later.",
-  session_setup_failed:
-    "The secure session could not be created. Check the server configuration.",
-  token_exchange_failed:
-    "The authorization code could not be exchanged. Check OAuth settings and try again.",
-};
-
-export default async function ConnectPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string | string[] }>;
-}) {
-  const params = await searchParams;
-  const errorValue = params.error;
-  const errorCode = Array.isArray(errorValue) ? errorValue[0] : errorValue;
-  const callbackError = errorCode ? callbackErrors[errorCode] : undefined;
-  const missingConfiguration = getMissingOAuthConfiguration();
+export default async function ConnectPage({ searchParams }: PageProps<"/connect">) {
+  await connection();
+  const { error, done } = await searchParams;
+  const message = typeof error === "string" ? ERRORS[error] : undefined;
+  const isReady = !isDemoMode() && getMissingOAuthConfiguration().length === 0;
 
   return (
     <PageFrame>
-      <main className="page-width content-page">
-        <p className="eyebrow">Your data stays yours</p>
-        <h1>Connect your training log.</h1>
-        <p className="content-intro">
-          OAuth runs on the server. Your credentials and tokens are never rendered into
-          browser code or sent to analytics.
-        </p>
-
-        <section
-          aria-labelledby="connect-title"
-          className="panel"
-          style={{ maxWidth: "42rem" }}
-        >
-          <div className="panel-heading">
-            <h2 className="panel-title" id="connect-title">
-              Hevy account
-            </h2>
-            <span className="tag">OAUTH</span>
-          </div>
-
-          {callbackError ? (
-            <div
-              aria-live="polite"
-              className="notice notice-error"
-              role="alert"
-              style={{ marginTop: "1rem" }}
-            >
-              <span aria-hidden="true">!</span>
-              <span>
-                <strong>Connection issue. </strong>
-                {callbackError}
-              </span>
-            </div>
-          ) : null}
-
-          {missingConfiguration.length === 0 ? (
-            <div style={{ marginTop: "1rem" }}>
-              <p className="muted-copy">
-                You will be redirected to the authorization provider configured by this
-                app.
-              </p>
-              <Link
-                className="button"
-                href="/api/hevy/authorize"
-                style={{ marginTop: "1rem" }}
-              >
-                Continue to connect
-              </Link>
-            </div>
-          ) : (
-            <div className="notice" style={{ marginTop: "1rem" }}>
-              <span aria-hidden="true">i</span>
-              <span>
-                <strong>OAuth is not configured yet.</strong> Add the required values
-                from the Hevy Developer Portal to your local environment or deployment
-                settings. This demo works without credentials.
-                <span style={{ display: "block", marginTop: "0.55rem" }}>
-                  Missing: {missingConfiguration.join(", ")}
-                </span>
-              </span>
-            </div>
-          )}
-
-          <p
-            className="muted-copy"
-            style={{ marginTop: "1.25rem", fontSize: "0.78rem" }}
-          >
-            Hevy&apos;s public OpenAPI spec does not publish OAuth URLs, scope names, or
-            a numeric rate limit. Configure those values from the developer portal; this
-            starter intentionally does not guess them.
+      <main className="shell max-w-2xl py-6">
+        <h1 className="display text-5xl">Connect Hevy</h1>
+        {message ? (
+          <p className="mt-4 border-2 border-red px-4 py-3" role="alert">
+            {message}
           </p>
-        </section>
+        ) : null}
+        {done === "deleted" ? (
+          <p className="mt-4 bg-paper-deep px-4 py-3" role="status">
+            Your data is gone from this app. You can also remove Gym Nemesis in Hevy,
+            under Settings, then Apps and AI plugins.
+          </p>
+        ) : null}
 
-        <p className="muted-copy" style={{ marginTop: "1.4rem" }}>
-          <Link className="text-link" href="/privacy">
-            Review the privacy notes
-          </Link>
-        </p>
+        <div className="prose mt-6">
+          <p className="text-lg">
+            Gym Nemesis reads your workouts to score each week against your own normal.
+            It cannot change anything in Hevy.
+          </p>
+          <h2>What it asks for</h2>
+          <ul>
+            <li>Permission to read your workouts.</li>
+            <li>Hevy also sends your username and profile picture. Neither is kept.</li>
+          </ul>
+          <h2>Who sees it</h2>
+          <p>
+            Nobody, unless you agree on the next page to be matched with a rival. No AI
+            service receives your data.
+          </p>
+        </div>
+
+        {isReady ? (
+          <form action="/api/hevy/authorize" className="mt-8" method="post">
+            <button className="button" type="submit">
+              Continue to Hevy
+            </button>
+          </form>
+        ) : (
+          <div className="mt-8 bg-paper-deep p-4">
+            <p>Hevy login is not switched on in this copy of the app yet.</p>
+            <Link className="button mt-3" href="/arena?sample=1">
+              Watch a sample fight
+            </Link>
+          </div>
+        )}
       </main>
     </PageFrame>
   );

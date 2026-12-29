@@ -1,63 +1,51 @@
 import { timingSafeEqual } from "node:crypto";
-import { NextResponse } from "next/server";
-import { getOAuthConfiguration } from "@/lib/hevy/config";
-import { exchangeAuthorizationCode, type OAuthTokenResponse } from "@/lib/hevy/oauth";
-import { consumeOAuthState, saveHevySession } from "@/lib/hevy/session";
+import { connection, NextResponse } from "next/server";
+import { getMissingOAuthConfiguration, getOAuthConfiguration } from "@/lib/hevy/config";
+import { exchangeAuthorizationCode } from "@/lib/hevy/oauth";
+import { consumeOAuthState, saveSession } from "@/lib/hevy/session";
+import { getStore } from "@/lib/nemesis/store";
 
 export async function GET(request: Request) {
-  const requestUrl = new URL(request.url);
-  const receivedState = requestUrl.searchParams.get("state");
-  const { state: expectedState, codeVerifier } = await consumeOAuthState();
-  const configuration = getOAuthConfiguration();
-  const redirectUrl = new URL("/connect", configuration.appUrl);
-
-  if (
-    !receivedState ||
-    !expectedState ||
-    !secureStringEqual(receivedState, expectedState)
-  ) {
-    redirectUrl.searchParams.set("error", "invalid_state");
-    return NextResponse.redirect(redirectUrl);
+  await connection();
+  if (getMissingOAuthConfiguration().length > 0) {
+    return new Response(null, { status: 404 });
   }
+  const { appUrl } = getOAuthConfiguration();
+  const params = new URL(request.url).searchParams;
+  const fail = (error: string) =>
+    NextResponse.redirect(new URL(`/connect?error=${error}`, appUrl));
 
-  const providerError = requestUrl.searchParams.get("error");
-  if (providerError) {
-    redirectUrl.searchParams.set(
-      "error",
-      providerError === "access_denied" ? "access_denied" : "oauth_error",
+  const expected = await consumeOAuthState();
+  const received = params.get("state");
+  if (!received || !expected || !isSame(received, expected)) {
+    return fail("invalid_state");
+  }
+  if (params.has("error")) {
+    return fail(
+      params.get("error") === "access_denied" ? "access_denied" : "oauth_error",
     );
-    return NextResponse.redirect(redirectUrl);
   }
-
-  const code = requestUrl.searchParams.get("code");
+  const code = params.get("code");
   if (!code) {
-    redirectUrl.searchParams.set("error", "missing_code");
-    return NextResponse.redirect(redirectUrl);
-  }
-
-  let tokenResponse: OAuthTokenResponse;
-  try {
-    tokenResponse = await exchangeAuthorizationCode(code, codeVerifier);
-  } catch {
-    redirectUrl.searchParams.set("error", "token_exchange_failed");
-    return NextResponse.redirect(redirectUrl);
+    return fail("oauth_error");
   }
 
   try {
-    await saveHevySession(tokenResponse);
-  } catch {
-    redirectUrl.searchParams.set("error", "session_setup_failed");
-    return NextResponse.redirect(redirectUrl);
+    const { userId, accessToken, refreshToken, expiresAt } =
+      await exchangeAuthorizationCode(code);
+    const store = getStore();
+    store.saveLogin(userId, { accessToken, refreshToken, expiresAt });
+    await saveSession(userId);
+    const isEntered = Boolean(store.getMember(userId)?.ringName);
+    return NextResponse.redirect(new URL(isEntered ? "/arena" : "/join", appUrl));
+  } catch (error) {
+    console.error("Login failed:", error instanceof Error ? error.message : "unknown");
+    return fail("token_exchange_failed");
   }
-
-  return NextResponse.redirect(new URL("/dashboard", configuration.appUrl));
 }
 
-function secureStringEqual(left: string, right: string): boolean {
-  const leftBytes = Buffer.from(left);
-  const rightBytes = Buffer.from(right);
-  return (
-    leftBytes.byteLength === rightBytes.byteLength &&
-    timingSafeEqual(leftBytes, rightBytes)
-  );
+function isSame(left: string, right: string): boolean {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.byteLength === b.byteLength && timingSafeEqual(a, b);
 }

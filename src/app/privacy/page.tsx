@@ -1,56 +1,61 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageFrame } from "@/components/site-layout";
 
-export const metadata: Metadata = {
-  title: "Privacy",
-};
+export const metadata: Metadata = { title: "Privacy" };
 
 export default function PrivacyPage() {
   return (
     <PageFrame>
-      <main className="page-width content-page prose">
-        <p className="eyebrow">Privacy by default</p>
-        <h1>Your training data is personal.</h1>
-        <p className="content-intro">
-          This starter is intentionally conservative about data access and storage.
-          Replace this page with an accurate policy before inviting real users or
-          submitting a finished project.
+      <main className="shell prose max-w-2xl py-6">
+        <h1 className="display text-5xl">Privacy</h1>
+        <p className="mt-4 text-lg">
+          We read your workouts, keep a small score card for each week, and throw the
+          workouts away.
         </p>
 
-        <h2>What this starter does</h2>
+        <h2>What is stored</h2>
+        <ul>
+          <li>
+            A card per week: score, workouts and sets done and usual, the name and
+            percentage change of your best lift, and whether you trained legs.
+          </li>
+          <li>
+            For matching only: a rounded best for up to 12 of your regular lifts, how
+            often you train, and your weight class if you gave one.
+          </li>
+          <li>Your Hevy user ID, ring name, time zone, and encrypted Hevy tokens.</li>
+        </ul>
+
+        <h2>What a rival sees</h2>
         <p>
-          Demo mode uses fictional workout examples stored in the repository. It does
-          not need a Hevy account or transmit demo data to Hevy. When configured, the
-          server can exchange an OAuth authorization code and call the documented Hevy
-          API on behalf of the connected user.
+          Only if you agree: your ring name and your weekly cards from the week you were
+          matched. Never your weights, workouts, weight class or Hevy username. A rival
+          can save a result as an image, and we cannot take back an image they already
+          saved.
         </p>
 
-        <h2>Credentials and tokens</h2>
+        <h2>Why it is used</h2>
         <p>
-          OAuth secrets are read only by server code. Session tokens are encrypted with
-          an application key and stored in an HttpOnly, SameSite cookie; they are not
-          made available to browser JavaScript. Never commit environment files,
-          credentials, or tokens.
+          To score your weeks, find a fair rival and write your reports, with your
+          consent. It is not sold, used for ads, used to train AI, or sent to an AI
+          service. The trash talk comes from a fixed list of jokes.
         </p>
 
-        <h2>Data use and retention</h2>
+        <h2>How long it is kept</h2>
         <p>
-          This scaffold has no database, analytics tracker, or webhook receiver. The
-          workout event sync utility returns data to its caller and does not persist it.
-          Before adding storage, document what is collected, why it is needed, how long
-          it is retained, and how users can disconnect and request deletion.
-        </p>
-        <p>
-          Do not use Hevy user data to train AI models, sell user data, or process it
-          beyond the permissions and purposes allowed by Hevy&apos;s Developer Terms.
+          Until you leave. Use “Disconnect and delete my data” in{" "}
+          <Link className="text-link" href="/join">
+            your corner
+          </Link>{" "}
+          and it is removed right away. If you remove the app inside Hevy instead, we
+          delete your data the next time we try to read from Hevy and are refused.
         </p>
 
-        <h2>Before launch</h2>
+        <h2>Cookies</h2>
         <p>
-          Confirm your integration complies with current Hevy Developer Terms,
-          applicable privacy law, and the Hevy Labs competition rules. Add a contact
-          method, retention period, and complete controller/processor disclosures before
-          going live.
+          One encrypted cookie keeps you signed in, and one short-lived cookie protects
+          the sign-in step. There is no tracking.
         </p>
       </main>
     </PageFrame>
