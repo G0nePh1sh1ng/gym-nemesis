@@ -157,7 +157,7 @@ const LINES: Line[] = [
       friendly: (scene) =>
         `${gap(scene)} points clear. I checked the math twice, once for fun.`,
       spicy: (scene) =>
-        `${gap(scene)} points. That is not a gap, that is a different zip code.`,
+        `${gap(scene)} points. You lost this one from another zip code.`,
       unhinged: (scene) =>
         `${gap(scene)} points. From up here you look like a rounding error with a shaker bottle.`,
     },

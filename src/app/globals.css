@@ -1,14 +1,18 @@
 @import "tailwindcss";
+@import "@fontsource/anton/latin.css";
+@import "@fontsource/anton/latin-ext.css";
+@import "@fontsource-variable/archivo/index.css";
 
+/* A white wall, and fight posters printed in red and blue on yellow card. */
 :root {
   color-scheme: light;
-  --paper: #f3e7cc;
-  --paper-deep: #e7d6b1;
+  --paper: #ffffff;
+  --paper-deep: #ececec;
+  --card: #ffd02e;
   --ink: #1d1712;
-  --ink-soft: #5b4d3f;
-  --red: #b92b1b;
+  --ink-soft: #54504c;
+  --red: #b01e10;
   --blue: #1d4b86;
-  --gold: #a87412;
   --rule: rgb(29 23 18 / 22%);
 }
 
@@ -19,10 +23,9 @@
   --color-ink-soft: var(--ink-soft);
   --color-red: var(--red);
   --color-blue: var(--blue);
-  --color-gold: var(--gold);
   --color-rule: var(--rule);
-  --font-display: var(--font-anton), Impact, sans-serif;
-  --font-sans: var(--font-archivo), Arial, sans-serif;
+  --font-display: "Anton", Impact, sans-serif;
+  --font-sans: "Archivo Variable", Arial, sans-serif;
 }
 
 @layer base {
@@ -53,14 +56,13 @@
   }
   .poster {
     border: 3px solid var(--ink);
-    outline: 1px solid var(--ink);
-    outline-offset: 4px;
-    background: var(--paper);
+    background: var(--card);
   }
   .display {
     font-family: var(--font-display);
     line-height: 1.02;
     text-transform: uppercase;
+    text-wrap: balance;
   }
   .button {
     display: inline-flex;
@@ -114,7 +116,7 @@
     min-height: 2.9rem;
     padding: 0.4rem 0.7rem;
     border: 2px solid var(--ink);
-    background: #fffaf0;
+    background: white;
   }
   .stamp {
     display: inline-block;

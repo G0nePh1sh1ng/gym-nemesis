@@ -1,9 +1,5 @@
 import type { Metadata } from "next";
-import { Anton, Archivo } from "next/font/google";
 import "./globals.css";
-
-const anton = Anton({ subsets: ["latin"], weight: "400", variable: "--font-anton" });
-const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo" });
 
 export const metadata: Metadata = {
   title: { default: "Gym Nemesis", template: "%s | Gym Nemesis" },
@@ -13,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${anton.variable} ${archivo.variable}`}>
+    <html lang="en">
       <body>{children}</body>
     </html>
   );

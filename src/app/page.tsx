@@ -21,31 +21,34 @@ export default function Home() {
     <PageFrame>
       <main className="shell">
         <section className="poster mt-3 px-5 py-12 text-center sm:px-10 sm:py-16">
-          <p className="font-bold">Every week. No rematch until Monday.</p>
+          <p className="font-bold">A new fight every Monday</p>
           <h1 className="display mt-4 text-[clamp(3.2rem,12vw,8.5rem)]">
             <span className="text-red">You</span>
             <span className="mx-[0.18em] align-middle text-[0.4em]">versus</span>
             <span className="text-blue">someone just like you</span>
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-lg">
-            Gym Nemesis reads your Hevy log, finds you a rival your size, and tells you
-            who won. Rudely.
+            Gym Nemesis reads your Hevy log, matches you with someone who lifts about
+            what you lift, and insults whoever loses the week.
           </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <Link className="button" href="/connect">
               Find my nemesis
             </Link>
-            <Link className="button button-plain" href="/arena?sample=1">
+            <Link className="text-link font-bold" href="/arena?sample=1">
               Watch a sample fight
             </Link>
           </div>
         </section>
 
-        <ol className="mt-14 grid gap-8 md:grid-cols-3">
+        <ol className="mt-14 space-y-7">
           {STEPS.map((step) => (
-            <li key={step.title}>
-              <h2 className="display text-2xl">{step.title}</h2>
-              <p className="mt-2 text-ink-soft">{step.text}</p>
+            <li
+              className="grid gap-x-10 gap-y-1 md:grid-cols-[2fr_3fr] md:items-baseline"
+              key={step.title}
+            >
+              <h2 className="display text-3xl md:text-4xl">{step.title}</h2>
+              <p className="max-w-xl text-lg">{step.text}</p>
             </li>
           ))}
         </ol>

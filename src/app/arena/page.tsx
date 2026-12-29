@@ -113,7 +113,7 @@ export default async function ArenaPage({ searchParams }: PageProps<"/arena">) {
                       : `A word from ${arena.opponent === "ghost" ? "past you" : arena.rival}`}
                 </h2>
                 <div
-                  className={`mt-4 space-y-4 border-l-8 pl-5 text-xl leading-snug font-semibold ${sideBorder(bout.winner)}`}
+                  className={`mt-4 space-y-4 p-6 text-xl leading-snug font-semibold text-white sm:p-8 sm:text-2xl ${speakerFill(bout.winner)}`}
                 >
                   {talk.lines.map((line) => (
                     <p key={line}>{line}</p>
@@ -178,12 +178,8 @@ export default async function ArenaPage({ searchParams }: PageProps<"/arena">) {
   );
 }
 
-function sideBorder(winner: Winner): string {
-  return winner === "you"
-    ? "border-red"
-    : winner === "rival"
-      ? "border-blue"
-      : "border-gold";
+function speakerFill(winner: Winner): string {
+  return winner === "you" ? "bg-red" : winner === "rival" ? "bg-blue" : "bg-ink";
 }
 
 function Poster({
@@ -268,9 +264,7 @@ function Corner({
       </p>
       <p className="text-sm">{facts}</p>
       <p className="mt-3 h-9">
-        {badge ? (
-          <span className="display stamp text-lg text-gold">{badge}</span>
-        ) : null}
+        {badge ? <span className="display stamp text-lg">{badge}</span> : null}
       </p>
     </div>
   );
@@ -325,9 +319,9 @@ function LiveWeek({ arena, live }: { arena: Arena; live: NonNullable<Arena["live
         {arena.opponent === "ghost" ? " Your ghost already finished this one." : ""}
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <LiveCorner card={live.you} color="border-red" name={arena.you} />
+        <LiveCorner card={live.you} color="text-red" name={arena.you} />
         {live.rival ? (
-          <LiveCorner card={live.rival} color="border-blue" name={arena.rival} />
+          <LiveCorner card={live.rival} color="text-blue" name={arena.rival} />
         ) : null}
       </div>
       {!arena.isSample && !arena.available.includes("rival") ? (
@@ -362,9 +356,9 @@ function LiveCorner({
     no_show: "0",
   }[card.status];
   return (
-    <div className={`border-t-8 bg-paper-deep p-4 ${color}`}>
-      <p className="font-bold">{name}</p>
-      <p className="display mt-1 text-4xl">{status}</p>
+    <div>
+      <p className={`display text-xl ${color}`}>{name}</p>
+      <p className={`display mt-1 text-5xl ${color}`}>{status}</p>
       <p className="mt-1 text-sm">
         {card.sessions} {card.sessions === 1 ? "workout" : "workouts"}, {card.sets} sets
         {card.topLift

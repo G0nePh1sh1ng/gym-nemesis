@@ -4,9 +4,9 @@ import { ImageResponse } from "next/og";
 import { connection } from "next/server";
 import { arenaHref, loadArena, parseArenaQuery } from "@/lib/nemesis/arena";
 
-const PAPER = "#f3e7cc";
+const PAPER = "#ffd02e";
 const INK = "#1d1712";
-const RED = "#b92b1b";
+const RED = "#b01e10";
 const BLUE = "#1d4b86";
 const POSTER_FONT = join(process.cwd(), "src/assets/anton.woff");
 const BODY_FONT = join(process.cwd(), "src/assets/archivo.woff");
