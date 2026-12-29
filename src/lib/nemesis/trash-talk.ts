@@ -181,7 +181,7 @@ const LINES: Line[] = [
       spicy: ({ bout, winner, loser }) =>
         `${bout.label}: ${winner.wins} to ${loser.wins}. At this point I am less your nemesis and more your landlord.`,
       unhinged: ({ bout, winner, loser }) =>
-        `${bout.label} finished ${winner.wins} to ${loser.wins}. Historians will call it a period of great unrest. Mostly you, resting.`,
+        `${bout.label} ${bout.isFinal ? "finished" : "stands at"} ${winner.wins} to ${loser.wins}. Historians will call it a period of great unrest. Mostly you, resting.`,
     },
   },
   {
