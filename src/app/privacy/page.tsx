@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SharingTerms } from "@/components/sharing-terms";
 import { PageFrame } from "@/components/site-layout";
 
 export const metadata: Metadata = { title: "Privacy" };
@@ -21,6 +22,15 @@ export default function PrivacyPage() {
             percentage change of your best lift, and whether you trained legs.
           </li>
           <li>
+            On the same card, for ratings and seasons: six ratings out of 99, the dates
+            you trained, total weight moved, sets per area (legs, push, pull, core), and
+            how many sets had an RPE and were hard.
+          </li>
+          <li>
+            If you use them: an invite link until it is used, cancelled or a week old,
+            and the rules and forfeit of a season.
+          </li>
+          <li>
             For matching only: a rounded best for up to 12 of your regular lifts, how
             often you train, and your weight class if you gave one.
           </li>
@@ -29,11 +39,11 @@ export default function PrivacyPage() {
 
         <h2>What a rival sees</h2>
         <p>
-          Only if you agree: your ring name and your weekly cards from the week you were
-          matched. Never your weights, workouts, weight class or Hevy username. A rival
-          can save a result as an image, and we cannot take back an image they already
-          saved.
+          Only one person, and only if you agree. Someone you invite sees your ring name
+          when they open the link, and the rest once they accept.
         </p>
+        <SharingTerms />
+        <p>We cannot take back an image a rival already saved.</p>
 
         <h2>Why it is used</h2>
         <p>
@@ -54,8 +64,9 @@ export default function PrivacyPage() {
 
         <h2>Cookies</h2>
         <p>
-          One encrypted cookie keeps you signed in, and one short-lived cookie protects
-          the sign-in step. There is no tracking.
+          One encrypted cookie keeps you signed in, one short-lived cookie protects the
+          sign-in step, and one remembers an invite you opened for an hour. There is no
+          tracking.
         </p>
       </main>
     </PageFrame>

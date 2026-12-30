@@ -4,7 +4,8 @@ import { ConnectionEndedError, refreshTokens } from "@/lib/hevy/oauth";
 import type { HevyWorkout, WorkoutEvent } from "@/lib/hevy/types";
 import { addWeeks, localDay, weekOf } from "./calendar";
 import { buildMatchProfile, findNemesis } from "./matching";
-import { BASELINE_WEEKS, scoreWeeks, toSessions } from "./score";
+import { RATING_WEEKS } from "./ratings";
+import { scoreWeeks, toSessions } from "./score";
 import type { NemesisStore } from "./store";
 
 /** A year of fights, plus the oldest ghost, plus that ghost's own baseline. */
@@ -43,24 +44,28 @@ async function runSync(
   if (!member?.ringName) {
     return;
   }
-  if (!force && now.getTime() - member.syncedAt < FRESH_FOR_MS) {
-    return;
-  }
-
+  const stored = store.getCards(userId);
   const today = localDay(now, member.timeZone);
   const thisWeek = weekOf(today);
   const oldest = addWeeks(thisWeek, -HISTORY_WEEKS);
-  const lastStored = store.getCards(userId).at(-1)?.week;
+  // Cards saved before ratings existed get them added once, from the full history.
+  const lacksRatings = stored.some((card) => card.week >= oldest && !card.ratings);
+  if (!force && !lacksRatings && now.getTime() - member.syncedAt < FRESH_FOR_MS) {
+    return;
+  }
+
+  const lastStored = stored.at(-1)?.week;
   // Weeks before last week are final. Later edits in Hevy do not rewrite old fights.
   const firstToScore = lastStored
     ? [addWeeks(thisWeek, -1), lastStored].sort()[0]
     : oldest;
-  const readFrom = lastStored
-    ? [
-        addWeeks(firstToScore, -BASELINE_WEEKS),
-        addWeeks(thisWeek, -PROFILE_WEEKS),
-      ].sort()[0]
-    : oldest;
+  const readFrom =
+    lastStored && !lacksRatings
+      ? [
+          addWeeks(firstToScore, -RATING_WEEKS),
+          addWeeks(thisWeek, -PROFILE_WEEKS),
+        ].sort()[0]
+      : oldest;
 
   const workouts = await readWorkouts(store, userId, readFrom);
   const sessions = toSessions(workouts, member.timeZone).filter(
@@ -68,8 +73,20 @@ async function runSync(
   );
   const firstWeek = member.firstWeek ?? sessions[0]?.week ?? null;
 
+  const finished = new Map(
+    stored.filter((card) => card.week < firstToScore).map((card) => [card.week, card]),
+  );
   store.saveSync(userId, {
-    cards: scoreWeeks(sessions, firstToScore, today, firstWeek ?? undefined),
+    cards: scoreWeeks(
+      sessions,
+      lacksRatings ? oldest : firstToScore,
+      today,
+      firstWeek ?? undefined,
+    ).map((card) => {
+      const { ratings, tally } = card;
+      const old = finished.get(card.week);
+      return old ? { ...old, ratings, tally } : card;
+    }),
     profile: buildMatchProfile(sessions, today, member.weightClass),
     firstWeek,
   });
@@ -143,7 +160,12 @@ export function ensureRival(
   now = new Date(),
 ): void {
   const member = store.getMember(userId);
-  if (!member?.sharing || !member.profile || store.getRivalry(userId)) {
+  if (
+    !member?.sharing ||
+    !member.matching ||
+    !member.profile ||
+    store.getRivalry(userId)
+  ) {
     return;
   }
   const match = findNemesis(member.profile, store.getCandidates(userId));

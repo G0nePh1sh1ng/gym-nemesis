@@ -14,6 +14,7 @@ import {
   mismatch,
   type MatchProfile,
 } from "./matching";
+import { RATING_WEEKS } from "./ratings";
 import { sampleWorkouts } from "./sample";
 import { scoreWeek, scoreWeeks, toSessions, type WeekCard } from "./score";
 import { HEATS, talkTrash } from "./trash-talk";
@@ -153,7 +154,9 @@ describe("scoreWeek", () => {
       "UTC",
     );
     const from = addWeeks(THIS_WEEK, -1);
-    const slice = full.filter((session) => session.week >= addWeeks(from, -8));
+    const slice = full.filter(
+      (session) => session.week >= addWeeks(from, -RATING_WEEKS),
+    );
     expect(scoreWeeks(slice, from, TODAY, full[0].week)).toEqual(
       scoreWeeks(full, from, TODAY),
     );

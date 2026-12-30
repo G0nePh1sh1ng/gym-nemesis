@@ -14,9 +14,26 @@ import {
   type Round,
 } from "./fight";
 import { ensureRival, syncMember } from "./members";
-import { SAMPLE_RIVAL, SAMPLE_WEEKS, SAMPLE_YOU, sampleWorkouts } from "./sample";
+import type { Ratings } from "./ratings";
+import {
+  SAMPLE_RIVAL,
+  SAMPLE_WEEKS,
+  SAMPLE_YOU,
+  sampleSeasons,
+  sampleWorkouts,
+} from "./sample";
 import { scoreWeeks, toSessions, type WeekCard } from "./score";
-import { getStore, type Member } from "./store";
+import {
+  currentRules,
+  isSeasonOpen,
+  scoreSeason,
+  type Season,
+  type SeasonRules,
+  type SeasonScore,
+  type Side,
+} from "./season";
+import { talkSeason, type SeasonTalk } from "./season-talk";
+import { getStore, type Member, type NemesisStore } from "./store";
 import { HEATS, talkTrash, type Heat, type TrashTalk } from "./trash-talk";
 
 export type Opponent = "rival" | "ghost";
@@ -28,6 +45,14 @@ export interface ArenaQuery {
   period: Period;
   at: string | null;
   heat: Heat;
+}
+
+export interface SeasonView {
+  /** Null until the first rules are accepted. */
+  score: SeasonScore | null;
+  rules: SeasonRules | null;
+  pending: Season["pending"];
+  talk: SeasonTalk | null;
 }
 
 export interface Arena {
@@ -47,6 +72,17 @@ export interface Arena {
   live: { you: WeekCard; rival: WeekCard | null } | null;
   streak: ReturnType<typeof currentStreak>;
   notice: string | null;
+  ratings: { you: Ratings | null; rival: Ratings | null };
+  /** Who still has to agree to share ratings and seasons, if anyone. */
+  unagreed: "you" | "rival" | null;
+  /** Only set while facing a rival. */
+  seasons: {
+    open: SeasonView | null;
+    last: SeasonView | null;
+    today: string;
+    /** Only lifters who know each other can type their own forfeit. */
+    canType: boolean;
+  } | null;
 }
 
 export function parseArenaQuery(params: SearchParams): ArenaQuery {
@@ -89,6 +125,18 @@ export async function getCurrentMember(): Promise<Member | null> {
   return userId ? getStore().getMember(userId) : null;
 }
 
+/** Null unless there is a rival and both have agreed to share what a season shows. */
+export function getSeasonPartner(
+  store: NemesisStore,
+  member: Member,
+): { rival: Member; canType: boolean } | null {
+  const rivalry = store.getRivalry(member.userId);
+  const rival = rivalry ? store.getMember(rivalry.rivalId) : null;
+  return rivalry && rival?.sharesRatings && member.sharesRatings
+    ? { rival, canType: rivalry.invited }
+    : null;
+}
+
 /** Call after `connection()`, because the result depends on today's date. */
 export async function loadArena(query: ArenaQuery): Promise<Arena> {
   const now = new Date();
@@ -129,10 +177,18 @@ export async function loadArena(query: ArenaQuery): Promise<Arena> {
   }
   const rival = rivalry ? store.getMember(rivalry.rivalId) : null;
 
+  const side = (lifter: Member): Side => ({
+    cards: store.getCards(lifter.userId),
+    today: localDay(now, lifter.timeZone),
+    syncedDay: localDay(new Date(lifter.syncedAt), lifter.timeZone),
+  });
+  // Read again, because the sync above changed when it was last synced.
+  const you = side(store.getMember(member.userId) ?? member);
+  const partner = getSeasonPartner(store, member);
   return assemble(query, {
     isSample: false,
-    today: localDay(now, member.timeZone),
-    you: { name: member.ringName, cards: store.getCards(member.userId) },
+    today: you.today,
+    you: { name: member.ringName, cards: you.cards },
     rival:
       rivalry && rival?.sharing && rival.ringName
         ? {
@@ -143,6 +199,15 @@ export async function loadArena(query: ArenaQuery): Promise<Arena> {
             since: rivalry.sinceWeek,
           }
         : null,
+    unagreed: partner ? null : member.sharesRatings ? "rival" : "you",
+    seasons: partner
+      ? {
+          list: store.getSeasons(member.userId),
+          you,
+          rival: side(partner.rival),
+          canType: partner.canType,
+        }
+      : null,
     sharing: member.sharing,
     notice,
   });
@@ -155,6 +220,8 @@ interface Corners {
   rival: { name: string; cards: WeekCard[]; since: string } | null;
   sharing: boolean;
   notice: string | null;
+  unagreed: "you" | "rival" | null;
+  seasons: { list: Season[]; you: Side; rival: Side; canType: boolean } | null;
 }
 
 function sampleCorners(now: Date): Corners {
@@ -162,11 +229,21 @@ function sampleCorners(now: Date): Corners {
   const from = addWeeks(weekOf(today), -SAMPLE_WEEKS);
   const cards = (who: "you" | "rival") =>
     scoreWeeks(toSessions(sampleWorkouts(who, now), "UTC"), from, today);
+  const you = cards("you");
+  const rival = cards("rival");
+  const side = (own: WeekCard[]): Side => ({ cards: own, today, syncedDay: today });
   return {
     isSample: true,
     today,
-    you: { name: SAMPLE_YOU, cards: cards("you") },
-    rival: { name: SAMPLE_RIVAL, cards: cards("rival"), since: from },
+    you: { name: SAMPLE_YOU, cards: you },
+    rival: { name: SAMPLE_RIVAL, cards: rival, since: from },
+    unagreed: null,
+    seasons: {
+      list: sampleSeasons(today),
+      you: side(you),
+      rival: side(rival),
+      canType: true,
+    },
     sharing: true,
     notice: null,
   };
@@ -210,6 +287,10 @@ function assemble(query: ArenaQuery, corners: Corners): Arena {
         : "Your ghost";
 
   const opponentCards = opponent === "rival" ? corners.rival?.cards : ghost?.cards;
+  const ratingsOf = (cards: WeekCard[] | undefined) =>
+    cards?.findLast((card) => card.week <= currentWeek)?.ratings ?? null;
+  const isVsRival = opponent === "rival" && corners.rival !== null;
+  const unagreed = isVsRival ? corners.unagreed : null;
   const liveYou = corners.you.cards.find((card) => card.week === currentWeek);
   return {
     isSample: corners.isSample,
@@ -241,5 +322,41 @@ function assemble(query: ArenaQuery, corners: Corners): Arena {
       : null,
     streak: currentStreak(rounds),
     notice: corners.notice,
+    ratings: {
+      you: ratingsOf(corners.you.cards),
+      rival: unagreed ? null : ratingsOf(opponentCards),
+    },
+    unagreed,
+    seasons:
+      isVsRival && corners.seasons
+        ? viewSeasons(corners.seasons, query.heat, {
+            you: corners.you.name,
+            rival: rivalName,
+          })
+        : null,
+  };
+}
+
+function viewSeasons(
+  { list, you, rival, canType }: NonNullable<Corners["seasons"]>,
+  heat: Heat,
+  names: { you: string; rival: string },
+): NonNullable<Arena["seasons"]> {
+  const view = (season: Season | undefined): SeasonView | null => {
+    if (!season) return null;
+    const score = scoreSeason(season, you, rival);
+    return {
+      score,
+      rules: currentRules(season),
+      pending: season.pending,
+      talk: score ? talkSeason(score, names, heat) : null,
+    };
+  };
+  const isOpen = (season: Season) => isSeasonOpen(season, you.today);
+  return {
+    open: view(list.findLast(isOpen)),
+    last: view(list.findLast((season) => !isOpen(season))),
+    today: you.today,
+    canType,
   };
 }

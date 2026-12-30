@@ -1,11 +1,14 @@
 import "server-only";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { seal, unseal } from "@/lib/hevy/crypto";
 import type { HevyTokens } from "@/lib/hevy/oauth";
 import type { MatchProfile, WeightClass } from "./matching";
+import { addWeeks, weekOf } from "./calendar";
 import type { WeekCard } from "./score";
+import { isSeasonOpen, seasonEnd, type Season, type SeasonRules } from "./season";
 
 export interface Member {
   userId: string;
@@ -14,6 +17,10 @@ export interface Member {
   weightClass: WeightClass | null;
   /** True only after the member agreed to share weekly cards with a rival. */
   sharing: boolean;
+  /** True if they agreed to the current list, which added ratings and challenges. */
+  sharesRatings: boolean;
+  /** False when they only want a rival they invite themselves. */
+  matching: boolean;
   profile: MatchProfile | null;
   /** First week with any training in the synced history. */
   firstWeek: string | null;
@@ -24,7 +31,18 @@ export interface Rivalry {
   id: number;
   rivalId: string;
   sinceWeek: string;
+  /** True when one invited the other, so they know each other. */
+  invited: boolean;
 }
+
+export interface Invite {
+  token: string;
+  expiresAt: number;
+}
+
+/** Raise this whenever a rival gets to see something new, so everyone is asked again. */
+const SHARE_TERMS = 2;
+const INVITE_LIFE_MS = 7 * 86_400_000;
 
 const SCHEMA = `
   PRAGMA journal_mode = WAL;
@@ -54,7 +72,27 @@ const SCHEMA = `
     since_week TEXT NOT NULL,
     ended INTEGER NOT NULL DEFAULT 0
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS seasons (
+    id INTEGER PRIMARY KEY,
+    rivalry_id INTEGER NOT NULL REFERENCES rivalries(id) ON DELETE CASCADE,
+    versions TEXT NOT NULL DEFAULT '[]',
+    pending TEXT,
+    pending_by TEXT
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS invites (
+    user_id TEXT PRIMARY KEY REFERENCES members(user_id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    token TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
 `;
+
+/** Columns added after the first release. Existing rows keep the default. */
+const ADDED_COLUMNS = [
+  ["members", "share_terms", "INTEGER NOT NULL DEFAULT 1"],
+  ["members", "matching", "INTEGER NOT NULL DEFAULT 1"],
+  ["rivalries", "invited", "INTEGER NOT NULL DEFAULT 0"],
+] as const;
 
 /**
  * Holds weekly score cards, never workouts. Deleting a member removes every row that
@@ -69,6 +107,12 @@ export class NemesisStore {
     }
     this.db = new DatabaseSync(path);
     this.db.exec(SCHEMA);
+    for (const [table, column, type] of ADDED_COLUMNS) {
+      const columns = this.db.prepare(`PRAGMA table_info(${table})`).all();
+      if (!columns.some((entry) => entry.name === column)) {
+        this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      }
+    }
   }
 
   saveLogin(userId: string, tokens: HevyTokens): void {
@@ -100,12 +144,14 @@ export class NemesisStore {
       timeZone: string;
       weightClass: WeightClass | null;
       sharing: boolean;
+      matching: boolean;
     },
   ): void {
     this.db
       .prepare(
         `UPDATE members SET ring_name = ?, time_zone = ?, weight_class = ?,
-         sharing_since = CASE WHEN ? THEN COALESCE(sharing_since, ?) END
+         sharing_since = CASE WHEN ? THEN COALESCE(sharing_since, ?) END,
+         matching = ?, share_terms = ?
          WHERE user_id = ?`,
       )
       .run(
@@ -114,11 +160,17 @@ export class NemesisStore {
         entry.weightClass,
         entry.sharing ? 1 : 0,
         Date.now(),
+        entry.matching ? 1 : 0,
+        SHARE_TERMS,
         userId,
       );
+    if (!entry.sharing) {
+      this.stopSharing(userId);
+    }
   }
 
   stopSharing(userId: string): void {
+    this.revokeInvite(userId);
     this.db
       .prepare("UPDATE members SET sharing_since = NULL WHERE user_id = ?")
       .run(userId);
@@ -155,7 +207,7 @@ export class NemesisStore {
   getRivalry(userId: string): Rivalry | null {
     const row = this.db
       .prepare(
-        `SELECT id, since_week,
+        `SELECT id, since_week, invited,
            CASE WHEN left_id = ?1 THEN right_id ELSE left_id END AS rival_id
          FROM rivalries WHERE ended = 0 AND (left_id = ?1 OR right_id = ?1)`,
       )
@@ -165,6 +217,7 @@ export class NemesisStore {
           id: Number(row.id),
           rivalId: String(row.rival_id),
           sinceWeek: String(row.since_week),
+          invited: row.invited === 1,
         }
       : null;
   }
@@ -174,7 +227,7 @@ export class NemesisStore {
     return this.db
       .prepare(
         `SELECT user_id, profile FROM members m
-         WHERE user_id <> ?1 AND sharing_since IS NOT NULL AND profile IS NOT NULL
+         WHERE user_id <> ?1 AND sharing_since IS NOT NULL AND matching = 1 AND profile IS NOT NULL
            AND ring_name IS NOT NULL
            AND NOT EXISTS (
              SELECT 1 FROM rivalries r
@@ -210,6 +263,181 @@ export class NemesisStore {
         "UPDATE rivalries SET ended = 1 WHERE ended = 0 AND (left_id = ?1 OR right_id = ?1)",
       )
       .run(userId);
+    this.db.exec(
+      "DELETE FROM seasons WHERE rivalry_id IN (SELECT id FROM rivalries WHERE ended = 1)",
+    );
+  }
+
+  /** Seasons of the current rivalry, oldest first. */
+  getSeasons(userId: string): Season[] {
+    const rivalry = this.getRivalry(userId);
+    return rivalry
+      ? this.db
+          .prepare("SELECT * FROM seasons WHERE rivalry_id = ? ORDER BY id")
+          .all(rivalry.id)
+          .map((row) => ({
+            id: Number(row.id),
+            versions: JSON.parse(String(row.versions)) as Season["versions"],
+            pending:
+              row.pending === null
+                ? null
+                : {
+                    rules: JSON.parse(String(row.pending)) as SeasonRules,
+                    byYou: row.pending_by === userId,
+                    key: hash(String(row.pending)),
+                  },
+          }))
+      : [];
+  }
+
+  /**
+   * Offers a new season, or a change to the one that is open. Nothing applies until
+   * the other lifter accepts. One offer can wait at a time.
+   */
+  offerRules(userId: string, rules: SeasonRules, today: string): boolean {
+    return this.transaction(() => {
+      const rivalry = this.getRivalry(userId);
+      const open = this.getSeasons(userId).findLast((season) =>
+        isSeasonOpen(season, today),
+      );
+      if (!rivalry || open?.pending) {
+        return false;
+      }
+      const pending = JSON.stringify(rules);
+      if (open) {
+        this.db
+          .prepare("UPDATE seasons SET pending = ?, pending_by = ? WHERE id = ?")
+          .run(pending, userId, open.id);
+      } else {
+        this.db
+          .prepare(
+            "INSERT INTO seasons (rivalry_id, pending, pending_by) VALUES (?, ?, ?)",
+          )
+          .run(rivalry.id, pending, userId);
+      }
+      return true;
+    });
+  }
+
+  /**
+   * Accepts the rules the lifter was shown, named by `key`. A change to a season that
+   * has begun counts from next Monday, so points already fought for stay as they were.
+   */
+  acceptRules(
+    userId: string,
+    key: string,
+    today: string,
+  ): "accepted" | "gone" | "late" {
+    return this.transaction(() => {
+      const season = this.getSeasons(userId).find(
+        (entry) => entry.pending && !entry.pending.byYou && entry.pending.key === key,
+      );
+      if (!season?.pending) {
+        return "gone";
+      }
+      const { rules } = season.pending;
+      const began = season.versions[0]?.rules.startDay;
+      const hasBegun = began !== undefined && began <= today;
+      if ((!hasBegun && rules.startDay < today) || seasonEnd(rules) < today) {
+        return "late";
+      }
+      const versions = hasBegun
+        ? [
+            ...season.versions.filter((entry) => entry.from <= weekOf(today)),
+            { from: addWeeks(weekOf(today), 1), rules },
+          ]
+        : [{ from: weekOf(rules.startDay), rules }];
+      this.db
+        .prepare(
+          "UPDATE seasons SET versions = ?, pending = NULL, pending_by = NULL WHERE id = ?",
+        )
+        .run(JSON.stringify(versions), season.id);
+      return "accepted";
+    });
+  }
+
+  /** Either lifter can turn down or take back rules that were never accepted. */
+  dropRules(userId: string, key: string): void {
+    this.transaction(() => {
+      const season = this.getSeasons(userId).find(
+        (entry) => entry.pending?.key === key,
+      );
+      if (season) {
+        this.db
+          .prepare(
+            season.versions.length > 0
+              ? "UPDATE seasons SET pending = NULL, pending_by = NULL WHERE id = ?"
+              : "DELETE FROM seasons WHERE id = ?",
+          )
+          .run(season.id);
+      }
+    });
+  }
+
+  /** Replaces any earlier link and stops matching, so the place is kept free. */
+  createInvite(userId: string): void {
+    const token = randomBytes(32).toString("base64url");
+    this.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT INTO invites (user_id, token_hash, token, expires_at)
+           VALUES (?, ?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET
+           token_hash = excluded.token_hash, token = excluded.token,
+           expires_at = excluded.expires_at`,
+        )
+        .run(userId, hash(token), seal(token), Date.now() + INVITE_LIFE_MS);
+      this.db.prepare("UPDATE members SET matching = 0 WHERE user_id = ?").run(userId);
+    });
+  }
+
+  getInvite(userId: string): Invite | null {
+    const row = this.db
+      .prepare("SELECT token, expires_at FROM invites WHERE user_id = ?")
+      .get(userId);
+    const token = row ? unseal(String(row.token)) : null;
+    return row && token && Number(row.expires_at) > Date.now()
+      ? { token, expiresAt: Number(row.expires_at) }
+      : null;
+  }
+
+  revokeInvite(userId: string): void {
+    this.db.prepare("DELETE FROM invites WHERE user_id = ?").run(userId);
+  }
+
+  /** The member behind a link that still works, if they still share and are free. */
+  findInviter(token: string): Member | null {
+    const row = this.db
+      .prepare("SELECT user_id FROM invites WHERE token_hash = ? AND expires_at > ?")
+      .get(hash(token), Date.now());
+    const member = row ? this.getMember(String(row.user_id)) : null;
+    return member?.sharing && member.sharesRatings && !this.getRivalry(member.userId)
+      ? member
+      : null;
+  }
+
+  /** Accepting is the guest's agreement to share, and uses up the link. */
+  acceptInvite(userId: string, token: string, sinceWeek: string): boolean {
+    return this.transaction(() => {
+      const inviter = this.findInviter(token);
+      if (!inviter || inviter.userId === userId || this.getRivalry(userId)) {
+        return false;
+      }
+      this.db
+        .prepare(
+          `UPDATE members SET sharing_since = COALESCE(sharing_since, ?),
+           share_terms = ?, matching = 0 WHERE user_id = ?`,
+        )
+        .run(Date.now(), SHARE_TERMS, userId);
+      this.db
+        .prepare(
+          `INSERT INTO rivalries (left_id, right_id, since_week, invited)
+           VALUES (?, ?, ?, 1)`,
+        )
+        .run(inviter.userId, userId, sinceWeek);
+      this.revokeInvite(inviter.userId);
+      this.revokeInvite(userId);
+      return true;
+    });
   }
 
   deleteMember(userId: string): void {
@@ -218,16 +446,26 @@ export class NemesisStore {
     this.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   }
 
-  private transaction(work: () => void): void {
+  close(): void {
+    this.db.close();
+  }
+
+  private transaction<T>(work: () => T): T {
     this.db.exec("BEGIN IMMEDIATE");
     try {
-      work();
+      const result = work();
       this.db.exec("COMMIT");
+      return result;
     } catch (error) {
       this.db.exec("ROLLBACK");
       throw error;
     }
   }
+}
+
+/** Links are looked up by hash, so the lookup never compares the secret itself. */
+function hash(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
 }
 
 function toMember(row: Record<string, unknown>): Member {
@@ -237,6 +475,8 @@ function toMember(row: Record<string, unknown>): Member {
     timeZone: String(row.time_zone),
     weightClass: row.weight_class as WeightClass | null,
     sharing: row.sharing_since !== null,
+    sharesRatings: row.sharing_since !== null && Number(row.share_terms) >= SHARE_TERMS,
+    matching: row.matching === 1,
     profile:
       row.profile === null ? null : (JSON.parse(String(row.profile)) as MatchProfile),
     firstWeek: row.first_week === null ? null : String(row.first_week),

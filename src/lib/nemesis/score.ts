@@ -1,6 +1,8 @@
 import { estimateOneRepMax } from "@/lib/analytics/metrics";
 import type { HevyWorkout } from "@/lib/hevy/types";
+import { areasOf, type Area } from "./areas";
 import { addWeeks, daysBetween, localDay, weekOf } from "./calendar";
+import { rateWeek, type Ratings } from "./ratings";
 
 /** How many earlier weeks count as "your normal". */
 export const BASELINE_WEEKS = 8;
@@ -29,6 +31,18 @@ export interface Session {
   sets: number;
   trainedLegs: boolean;
   lifts: Lift[];
+  /** Weight times reps over the working sets. */
+  volumeKg: number;
+  /** Reps done in sets of ten or more. */
+  highReps: number;
+  /** Working sets by area. A set can count for two, such as a clean. */
+  areas: Record<Area, number>;
+  /** Working sets of exercises whose name says nothing. */
+  unknownSets: number;
+  /** Working sets with an RPE, or marked as taken to failure. */
+  ratedSets: number;
+  /** Rated sets that stopped within three reps of failure. */
+  hardSets: number;
 }
 
 export type WeekStatus =
@@ -41,7 +55,19 @@ export type WeekStatus =
   /** Not enough recent history to know what normal looks like. */
   | "calibrating";
 
-/** The only training facts that are stored or shown to a rival. */
+/** What season points are counted from. A rival sees the points and their reasons. */
+export interface Tally {
+  /** The dates trained. Two workouts in a day are one date. */
+  days: string[];
+  volumeKg: number;
+  sets: number;
+  areas: Record<Area, number>;
+  unknownSets: number;
+  ratedSets: number;
+  hardSets: number;
+}
+
+/** Everything that is stored about a week of training. */
 export interface WeekCard {
   week: string;
   status: WeekStatus;
@@ -56,11 +82,17 @@ export interface WeekCard {
   usualSets: number;
   topLift: { title: string; changePct: number } | null;
   trainedLegs: boolean;
+  /** Ratings going into this week. Missing on cards saved before ratings existed. */
+  ratings?: Ratings;
+  tally?: Tally;
 }
+
+const HIGH_REPS = 10;
+/** RPE 7 is three reps in reserve, because reps in reserve are 10 minus RPE. */
+const HARD_RPE = 7;
 
 const LEG_PATTERN =
   /squat|leg press|deadlift|lunge|leg curl|leg extension|calf|hip thrust|glute|step[- ]?up|hack|good morning/i;
-
 export function toSessions(workouts: HevyWorkout[], timeZone: string): Session[] {
   const sessions: Session[] = [];
 
@@ -73,6 +105,12 @@ export function toSessions(workouts: HevyWorkout[], timeZone: string): Session[]
     const lifts = new Map<string, Lift>();
     let sets = 0;
     let trainedLegs = false;
+    let volumeKg = 0;
+    let highReps = 0;
+    let unknownSets = 0;
+    let ratedSets = 0;
+    let hardSets = 0;
+    const areas = { legs: 0, push: 0, pull: 0, core: 0 };
 
     for (const exercise of workout.exercises ?? []) {
       const workingSets = exercise.sets.filter((set) => set.type !== "warmup");
@@ -81,6 +119,21 @@ export function toSessions(workouts: HevyWorkout[], timeZone: string): Session[]
       }
       sets += workingSets.length;
       trainedLegs ||= LEG_PATTERN.test(exercise.title);
+      const trained = areasOf(exercise.title);
+      if (trained === null) {
+        unknownSets += workingSets.length;
+      }
+      for (const area of trained ?? []) {
+        areas[area] += workingSets.length;
+      }
+      for (const set of workingSets) {
+        highReps += set.reps !== null && set.reps >= HIGH_REPS ? set.reps : 0;
+        const rpe = set.type === "failure" ? 10 : set.rpe;
+        if (typeof rpe === "number") {
+          ratedSets += 1;
+          hardSets += rpe >= HARD_RPE ? 1 : 0;
+        }
+      }
 
       // Assisted load runs backwards: more kilograms means an easier set.
       if (/assisted/i.test(exercise.title)) {
@@ -88,6 +141,7 @@ export function toSessions(workouts: HevyWorkout[], timeZone: string): Session[]
       }
       const id = exercise.exercise_template_id ?? exercise.title.toLowerCase();
       for (const set of workingSets) {
+        volumeKg += Math.max(0, set.weight_kg ?? 0) * Math.max(0, set.reps ?? 0);
         if (
           set.weight_kg === null ||
           set.reps === null ||
@@ -112,6 +166,12 @@ export function toSessions(workouts: HevyWorkout[], timeZone: string): Session[]
       sets,
       trainedLegs,
       lifts: [...lifts.values()],
+      volumeKg,
+      highReps,
+      areas,
+      unknownSets,
+      ratedSets,
+      hardSets,
     });
   }
 
@@ -224,9 +284,32 @@ export function scoreWeeks(
 ): WeekCard[] {
   const cards: WeekCard[] = [];
   for (let week = from; week <= weekOf(today); week = addWeeks(week, 1)) {
-    cards.push(scoreWeek(sessions, week, today, firstWeek));
+    cards.push({
+      ...scoreWeek(sessions, week, today, firstWeek),
+      ratings: rateWeek(sessions, week, firstWeek),
+      tally: tallyWeek(sessions, week),
+    });
   }
   return cards;
+}
+
+function tallyWeek(sessions: Session[], week: string): Tally {
+  const during = sessions.filter((entry) => entry.week === week);
+  const total = (pick: (entry: Session) => number) => sum(during.map(pick));
+  return {
+    days: [...new Set(during.map((entry) => entry.day))],
+    volumeKg: Math.round(total((entry) => entry.volumeKg)),
+    sets: total((entry) => entry.sets),
+    areas: {
+      legs: total((entry) => entry.areas.legs),
+      push: total((entry) => entry.areas.push),
+      pull: total((entry) => entry.areas.pull),
+      core: total((entry) => entry.areas.core),
+    },
+    unknownSets: total((entry) => entry.unknownSets),
+    ratedSets: total((entry) => entry.ratedSets),
+    hardSets: total((entry) => entry.hardSets),
+  };
 }
 
 export function median(values: number[]): number {

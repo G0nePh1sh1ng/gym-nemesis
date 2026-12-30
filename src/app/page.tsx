@@ -4,7 +4,7 @@ import { PageFrame } from "@/components/site-layout";
 const STEPS = [
   {
     title: "Get matched",
-    text: "We look for someone who lifts about what you lift, about as often. Until one turns up, you fight the ghost of you from 12 weeks ago.",
+    text: "We look for someone who lifts about what you lift, about as often. Or send a private link to somebody you already want to beat. Until one turns up, you fight the ghost of you from 12 weeks ago.",
   },
   {
     title: "Fight your own normal",

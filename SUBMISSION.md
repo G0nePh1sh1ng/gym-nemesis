@@ -13,12 +13,14 @@ the trash talk.
    appears at once.
 4. For a real rival, have a second person of similar strength connect and tick the
    matching box. The first round is decided after Sunday.
-5. "Your corner" has stop sharing, new rival, and delete everything.
+5. To fight someone you know, choose "Someone I invite" in "Your corner" and send the link.
+   Then set up a season in the arena.
+6. "Your corner" has stop sharing, new rival, and delete everything.
 
 ## Before submitting
 
 - [ ] Live link on a host with a persistent disk
 - [ ] Hevy app created with the `read-workout` scope, and review requested
-- [ ] Score sharing between rivals described in the review request (terms clause 5)
+- [ ] Score, rating and season sharing between rivals described in the review request (terms clause 5)
 - [ ] Contact address added to the privacy page
 - [x] Screenshots in `docs/screenshots/`

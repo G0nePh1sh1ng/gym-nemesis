@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 
-export function CopyTalk({ text }: { text: string }) {
+export function CopyTalk({
+  text,
+  label = "Copy trash talk",
+}: {
+  text: string;
+  label?: string;
+}) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
   async function copy() {
@@ -21,7 +27,7 @@ export function CopyTalk({ text }: { text: string }) {
           ? "Copied"
           : state === "failed"
             ? "Copy failed, select the text instead"
-            : "Copy trash talk"}
+            : label}
       </span>
     </button>
   );

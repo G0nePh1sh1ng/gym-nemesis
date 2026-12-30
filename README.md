@@ -16,6 +16,11 @@ An independent companion for Hevy. Not made, sponsored or endorsed by Hevy.
 - **Names a winner** for every week, month and year.
 - **Writes the trash talk** at three levels. Every joke is about something the logs
   show. No AI is involved, and no joke is about bodies, injuries, food or weight.
+- **Rates both of you out of 99.** Six ratings and an overall, side by side on a spider
+  chart.
+- **Runs a season.** Agree a length, a weekly goal and a forfeit. Every week scores
+  points by rules you both accept. No money is involved.
+- **Lets you pick your rival.** Send one person a private link, or be matched.
 - **Summons your ghost.** With no rival yet, you fight yourself from up to 12 weeks ago.
 - **Makes a share card** as a PNG.
 
@@ -81,7 +86,43 @@ such as serverless platforms. Moving to a hosted database means replacing
 - Weeks run Monday to Sunday in each lifter's own time zone. Results older than last week
   are final, so later edits in Hevy do not rewrite them.
 
+## Ratings
+
+0 to 99 on fixed scales, from the twelve finished weeks before this one. The scales are
+set by hand and never by comparing users, because Hevy's terms do not allow that. The
+formulas are in `src/lib/nemesis/ratings.ts` and in "How the score works" in the app. A
+rating without enough logged behind it says so, and never shows as zero.
+
+## How a season is scored
+
+Both lifters accept the rules before anything counts. Later changes also need both, and
+start the next Monday. These are the defaults, and each number can be changed.
+
+| Rule                         | Points per week                                           |
+| ---------------------------- | --------------------------------------------------------- |
+| Workouts against a goal of 3 | -1 for each missed, +1 for each extra, up to +2           |
+| Volume against own normal    | 0 within 5%, 1 up to 15%, 2 beyond, won or lost           |
+| No leg work                  | -5                                                        |
+| No push work, no pull work   | -2 each. Only areas in the training goal count            |
+| Too few hard sets            | -2 when under half the sets were within 3 reps of failure |
+
+- Two workouts in a day count as one. Warm-up sets never count.
+- Normal volume is the median of the trained weeks in the last eight, and needs three.
+- A week with no training costs the missed workouts and the leg work, and nothing else.
+  A trained week never scores below that.
+- A part week at the start or end only counts workouts, against a goal cut to its days.
+- Reps in reserve are 10 minus RPE. Sets without an RPE are taken as hard, so they never
+  cost points.
+- The current week is shown as at risk and counts once it closes on Sunday night in each
+  lifter's own time zone. Level totals are a draw.
+- Areas are read from exercise names in `src/lib/nemesis/areas.ts`, because the app does
+  not ask for Hevy's exercise list. If a week has a name it does not know, no area counts
+  as skipped that week.
+
 ## Limits worth knowing
+
+- Strength ratings only know five barbell lifts, and do not adjust for body size.
+- Volume counts logged weight, so bodyweight sets add nothing to it.
 
 - Lifts are compared by exercise, so machine numbers can differ between gyms. This only
   affects matching. Scores compare you with yourself.

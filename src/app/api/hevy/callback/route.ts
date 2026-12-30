@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { connection, NextResponse } from "next/server";
 import { getMissingOAuthConfiguration, getOAuthConfiguration } from "@/lib/hevy/config";
 import { exchangeAuthorizationCode } from "@/lib/hevy/oauth";
-import { consumeOAuthState, saveSession } from "@/lib/hevy/session";
+import { consumeOAuthState, getOpenedInvite, saveSession } from "@/lib/hevy/session";
 import { getStore } from "@/lib/nemesis/store";
 
 export async function GET(request: Request) {
@@ -37,7 +37,9 @@ export async function GET(request: Request) {
     store.saveLogin(userId, { accessToken, refreshToken, expiresAt });
     await saveSession(userId);
     const isEntered = Boolean(store.getMember(userId)?.ringName);
-    return NextResponse.redirect(new URL(isEntered ? "/arena" : "/join", appUrl));
+    const invite = await getOpenedInvite();
+    const next = !isEntered ? "/join" : invite ? `/invite/${invite}` : "/arena";
+    return NextResponse.redirect(new URL(next, appUrl));
   } catch (error) {
     console.error("Login failed:", error instanceof Error ? error.message : "unknown");
     return fail("token_exchange_failed");

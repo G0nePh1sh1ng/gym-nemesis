@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { clearSession, getSessionUserId } from "@/lib/hevy/session";
+import { clearSession, getOpenedInvite, getSessionUserId } from "@/lib/hevy/session";
 import { isValidTimeZone } from "@/lib/nemesis/calendar";
 import { getCurrentMember } from "@/lib/nemesis/arena";
 import { WEIGHT_CLASSES } from "@/lib/nemesis/matching";
@@ -23,7 +23,9 @@ export async function enterRing(form: FormData): Promise<void> {
     redirect("/join?error=name");
   }
   const timeZone = String(form.get("timeZone") ?? "");
-  const sharing = form.get("sharing") === "yes";
+  const opponent = form.get("opponent");
+  const matching = opponent === "match";
+  const sharing = matching || opponent === "invite";
   const store = getStore();
   store.saveEntry(member.userId, {
     ringName,
@@ -31,11 +33,19 @@ export async function enterRing(form: FormData): Promise<void> {
     weightClass:
       WEIGHT_CLASSES.find((entry) => entry.id === form.get("weightClass"))?.id ?? null,
     sharing,
+    matching,
   });
-  if (!sharing) {
-    store.endRivalry(member.userId);
+  if (matching) {
+    store.revokeInvite(member.userId);
   }
-  redirect("/arena");
+  const invite = await getOpenedInvite();
+  redirect(
+    invite
+      ? `/invite/${invite}`
+      : opponent === "invite"
+        ? "/join?done=saved#invite"
+        : "/arena",
+  );
 }
 
 export async function stopSharing(): Promise<void> {
@@ -48,6 +58,22 @@ export async function findNewRival(): Promise<void> {
   const member = await requireMember();
   getStore().endRivalry(member.userId);
   redirect("/arena");
+}
+
+export async function createInvite(): Promise<void> {
+  const member = await requireMember();
+  const store = getStore();
+  if (!member.sharesRatings || store.getRivalry(member.userId)) {
+    redirect("/join");
+  }
+  store.createInvite(member.userId);
+  redirect("/join?done=link#invite");
+}
+
+export async function revokeInvite(): Promise<void> {
+  const member = await requireMember();
+  getStore().revokeInvite(member.userId);
+  redirect("/join?done=revoked");
 }
 
 export async function deleteEverything(): Promise<void> {

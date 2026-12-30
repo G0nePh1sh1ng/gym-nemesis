@@ -4,6 +4,8 @@ import { seal, unseal } from "./crypto";
 
 const SESSION_COOKIE = "nemesis_session";
 const STATE_COOKIE = "nemesis_oauth_state";
+const INVITE_COOKIE = "nemesis_invite";
+const INVITE_MAX_AGE_SECONDS = 60 * 60;
 const STATE_MAX_AGE_SECONDS = 10 * 60;
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 60;
 
@@ -29,6 +31,28 @@ export async function saveSession(userId: string): Promise<void> {
 
 export async function clearSession(): Promise<void> {
   (await cookies()).delete(SESSION_COOKIE);
+}
+
+/** Remembers which invite link was opened while the guest signs in and picks a name. */
+export async function saveOpenedInvite(token: string): Promise<void> {
+  (await cookies()).set(INVITE_COOKIE, token, {
+    ...cookieOptions(),
+    maxAge: INVITE_MAX_AGE_SECONDS,
+  });
+}
+
+export async function getOpenedInvite(): Promise<string | null> {
+  const token = (await cookies()).get(INVITE_COOKIE)?.value;
+  return token && isInviteToken(token) ? token : null;
+}
+
+export async function clearOpenedInvite(): Promise<void> {
+  (await cookies()).delete(INVITE_COOKIE);
+}
+
+/** 32 random bytes in base64url. */
+export function isInviteToken(value: unknown): value is string {
+  return typeof value === "string" && /^[\w-]{43}$/.test(value);
 }
 
 export async function saveOAuthState(state: string): Promise<void> {

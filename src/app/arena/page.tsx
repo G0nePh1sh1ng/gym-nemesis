@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { CopyTalk } from "@/components/copy-talk";
+import { AgreeFirst, Season } from "@/components/season";
 import { PageFrame } from "@/components/site-layout";
+import { Tape } from "@/components/tape";
 import { arenaHref, loadArena, parseArenaQuery, type Arena } from "@/lib/nemesis/arena";
 import { weekLabel } from "@/lib/nemesis/calendar";
 import type { Bout, Round, Winner } from "@/lib/nemesis/fight";
+import { ATTRIBUTES } from "@/lib/nemesis/ratings";
 import type { WeekCard } from "@/lib/nemesis/score";
 import { decidingFactor, HEATS } from "@/lib/nemesis/trash-talk";
 
@@ -19,7 +22,8 @@ const PERIODS = [
 
 export default async function ArenaPage({ searchParams }: PageProps<"/arena">) {
   await connection();
-  const query = parseArenaQuery(await searchParams);
+  const params = await searchParams;
+  const query = parseArenaQuery(params);
   const arena = await loadArena(query);
   const { bout, talk } = arena;
 
@@ -166,6 +170,12 @@ export default async function ArenaPage({ searchParams }: PageProps<"/arena">) {
           <Waiting arena={arena} />
         )}
 
+        <Season
+          arena={arena}
+          message={typeof params.season === "string" ? params.season : undefined}
+        />
+        <AgreeFirst arena={arena} />
+        <TaleOfTheTape arena={arena} />
         {arena.live ? <LiveWeek arena={arena} live={arena.live} /> : null}
         {arena.rounds.some((round) => round.winner !== "void") ? (
           <Rounds arena={arena} />
@@ -175,6 +185,28 @@ export default async function ArenaPage({ searchParams }: PageProps<"/arena">) {
         />
       </main>
     </PageFrame>
+  );
+}
+
+function TaleOfTheTape({ arena }: { arena: Arena }) {
+  const { you, rival } = arena.ratings;
+  if (!you || !rival) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="tape" className="mt-14">
+      <h2 className="display text-3xl" id="tape">
+        Tale of the tape
+      </h2>
+      <p className="mt-1 mb-4 max-w-2xl text-ink-soft">
+        {arena.opponent === "ghost"
+          ? "You now against you then, rated out of 99."
+          : "Head to head out of 99."}{" "}
+        From the last 12 finished weeks, updated every Monday. These are bragging rights
+        and do not change who wins the week.
+      </p>
+      <Tape names={{ you: arena.you, rival: arena.rival }} ratings={{ you, rival }} />
+    </section>
   );
 }
 
@@ -470,6 +502,35 @@ function HowItWorks({ ghostLag }: { ghostLag: number | null }) {
           Extra sets and extra workouts stop counting a little above your normal, so
           nobody wins by overdoing it. Warm-up sets never count. After a long break you
           get a fresh baseline before anyone can laugh at you.
+        </p>
+        <h3 className="pt-3 font-bold text-ink">Ratings</h3>
+        <p>
+          Every lifter is rated on the same fixed scales, whatever their size or
+          experience. They cover the last 12 finished weeks and leave out warm-ups. The
+          overall is the plain average, and needs four of the six.
+        </p>
+        <dl className="space-y-2">
+          {ATTRIBUTES.map(({ id, label, how }) => (
+            <div key={id}>
+              <dt className="inline font-bold text-ink">{label}. </dt>
+              <dd className="inline">{how}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3 className="pt-3 font-bold text-ink">Seasons</h3>
+        <p>
+          A season scores each calendar week, Monday to Sunday in your own time zone, by
+          the rules you both accepted. Volume is compared with the middle of your own
+          trained weeks from the last eight, and needs three of them.
+        </p>
+        <p>
+          Legs, push, pull and core are read from exercise names. If a week has an
+          exercise we do not recognize, no area counts as skipped that week.
+        </p>
+        <p>
+          Hard sets are those with an RPE of 7 or more, which is three reps in reserve
+          or fewer, and sets marked as failure. A set with no RPE is given the benefit
+          of the doubt.
         </p>
         {ghostLag ? (
           <p>

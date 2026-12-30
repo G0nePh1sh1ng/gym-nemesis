@@ -1,5 +1,6 @@
 import type { HevyWorkout, HevyWorkoutExercise } from "@/lib/hevy/types";
 import { addDays, addWeeks, localDay, weekOf } from "./calendar";
+import { RULE_NUMBERS, type RuleNumber, type Season, type SeasonRules } from "./season";
 
 /** Fictional lifters. Their logs are generated in Hevy's own workout format. */
 export const SAMPLE_YOU = "Rep Van Winkle";
@@ -95,13 +96,18 @@ export function sampleWorkouts(who: "you" | "rival", now: Date): HevyWorkout[] {
         end_time: `${day}T07:35:00Z`,
         updated_at: `${day}T07:35:00Z`,
         exercises: WORKOUTS[planned.workout].map(
-          ([templateId, title, weight, reps, sets]): HevyWorkoutExercise => ({
+          ([templateId, title, weight, reps, sets], index): HevyWorkoutExercise => ({
             title,
             exercise_template_id: templateId,
-            sets: Array.from({ length: sets }, () => ({
+            sets: Array.from({ length: sets }, (_, set) => ({
               type: "normal" as const,
               weight_kg: Math.round((weight * load) / 1.25) * 1.25,
               reps,
+              // Like most people, they only log how hard a set was some of the time.
+              rpe:
+                noise(persona.seed + set, ago, slot * 3 + index + 9) < 0.6
+                  ? 6 + Math.round(noise(persona.seed, ago, 20) * 2) / 2 + set * 0.5
+                  : null,
             })),
           }),
         ),
@@ -109,6 +115,37 @@ export function sampleWorkouts(who: "you" | "rival", now: Date): HevyWorkout[] {
     }
   }
   return workouts;
+}
+
+/** The starting point for the season form, and the rules both sample lifters agreed. */
+export function defaultRules(startDay: string): SeasonRules {
+  const numbers = Object.fromEntries(
+    Object.entries(RULE_NUMBERS).map(([key, { start }]) => [key, start]),
+  ) as Record<RuleNumber, number>;
+  return {
+    ...numbers,
+    startDay,
+    months: 3,
+    goal: "full",
+    countCore: false,
+    forfeit: "Loser buys the shake",
+  };
+}
+
+/** One finished season and one under way, whatever day the sample is opened. */
+export function sampleSeasons(today: string): Season[] {
+  const season = (id: number, weeksAgo: number, change: Partial<SeasonRules>) => {
+    const from = addWeeks(weekOf(today), -weeksAgo);
+    const rules = { ...defaultRules(from), ...change };
+    return { id, versions: [{ from, rules }], pending: null };
+  };
+  return [
+    season(1, 14, {
+      months: 1,
+      forfeit: "Winner picks the loser's gym playlist for a week",
+    }),
+    season(2, 7, {}),
+  ];
 }
 
 /** Repeatable noise between 0 and 1, so the sample never changes between visits. */

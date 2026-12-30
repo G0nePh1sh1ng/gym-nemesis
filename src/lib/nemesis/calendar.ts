@@ -71,6 +71,14 @@ export function weekLabel(week: string): string {
   return `${format(week)} to ${format(addDays(week, 6))}`;
 }
 
+export function dayLabel(day: string): string {
+  return new Date(toUtc(day)).toLocaleDateString("en", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function monthLabel(month: string): string {
   return new Date(toUtc(`${month}-01`)).toLocaleDateString("en", {
     month: "long",

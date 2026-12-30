@@ -80,6 +80,7 @@ describe("members", () => {
       timeZone: "UTC",
       weightClass: null,
       sharing,
+      matching: true,
     });
   }
 
@@ -162,6 +163,32 @@ describe("members", () => {
     );
     await expect(syncMember(store, "ann", { now, force: true })).rejects.toThrow("429");
     expect(store.getCards("ann")).toHaveLength(75);
+  });
+
+  it("adds ratings to older cards once, without touching their scores", async () => {
+    const { fetchMock } = fakeHevy({ ann: sampleWorkouts("you", now) });
+    join("ann");
+    await syncMember(store, "ann", { now });
+    const full = store.getCards("ann");
+    const old = full.map((card, index) => {
+      const { ratings, tally, ...rest } = card;
+      expect(ratings && tally).toBeTruthy();
+      return index === 5 ? { ...rest, score: 1 } : rest;
+    });
+    store.saveSync("ann", {
+      cards: old,
+      profile: store.getMember("ann")!.profile!,
+      firstWeek: store.getMember("ann")!.firstWeek,
+    });
+    // saveSync keeps rows it is not given, so check the ratings really went.
+    expect(store.getCards("ann")[5].ratings).toBeUndefined();
+
+    await syncMember(store, "ann", { now });
+    expect(store.getCards("ann")[5]).toEqual({ ...full[5], score: 1 });
+    expect(store.getCards("ann")[40]).toEqual(full[40]);
+    const reads = fetchMock.mock.calls.length;
+    await syncMember(store, "ann", { now });
+    expect(fetchMock.mock.calls.length).toBe(reads);
   });
 
   it("uses the newest version of a workout and drops deleted ones", () => {
