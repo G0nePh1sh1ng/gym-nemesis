@@ -84,8 +84,7 @@ export default function PrivacyPage() {
           We use your data only because you agreed: to scoring when you connected, and
           to sharing in your corner. You can withdraw either there at any time. You can
           also ask for a copy, a correction or deletion, or complain to your local data
-          protection authority. Write to <Contact />. This app is for people aged 16 or
-          over.
+          protection authority. <Contact /> This app is for people aged 16 or over.
         </p>
 
         <h2>Cookies</h2>

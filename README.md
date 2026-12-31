@@ -42,15 +42,15 @@ It starts with a sample fight and needs no account. Requires Node 24.
    a workout is saved. Without it they update when either rival opens the arena.
 4. Copy `.env.example` to `.env.local` and fill it in with `DEMO_MODE=false`.
 
-| Variable                 | Purpose                                                       |
-| ------------------------ | ------------------------------------------------------------- |
-| `DEMO_MODE`              | `false` turns on real accounts. Anything else is sample mode. |
-| `APP_URL`                | Site origin, without a path.                                  |
-| `HEVY_CLIENT_ID`         | From the Hevy developer portal.                               |
-| `HEVY_CLIENT_SECRET`     | From the Hevy developer portal. Server only.                  |
-| `SESSION_ENCRYPTION_KEY` | 32 random bytes in base64. Encrypts tokens and the cookie.    |
-| `DATABASE_PATH`          | Optional. Defaults to `./data/nemesis.db`.                    |
-| `CONTACT_EMAIL`          | Shown on the privacy page, or a placeholder without it.       |
+| Variable                 | Purpose                                                                      |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `DEMO_MODE`              | `false` turns on real accounts. Anything else is sample mode.                |
+| `APP_URL`                | Site origin, without a path.                                                 |
+| `HEVY_CLIENT_ID`         | From the Hevy developer portal.                                              |
+| `HEVY_CLIENT_SECRET`     | From the Hevy developer portal. Server only.                                 |
+| `SESSION_ENCRYPTION_KEY` | 32 random bytes in base64. Encrypts tokens and the cookie.                   |
+| `DATABASE_PATH`          | Optional. Defaults to `./data/nemesis.db`.                                   |
+| `CONTACT_EMAIL`          | Optional. Shown on the privacy page, which links to GitHub Issues without it |
 
 Make an encryption key:
 
@@ -75,14 +75,14 @@ host.
 4. Under Networking, generate a domain.
 5. Add these variables:
 
-| Variable                 | Value                                                                |
-| ------------------------ | -------------------------------------------------------------------- |
-| `DEMO_MODE`              | `false`                                                              |
-| `APP_URL`                | The domain, such as `https://example.up.railway.app`, with no path   |
-| `HEVY_CLIENT_ID`         | From the Hevy developer portal                                       |
-| `HEVY_CLIENT_SECRET`     | From the Hevy developer portal. Secret                               |
-| `SESSION_ENCRYPTION_KEY` | A new key, not the one from your laptop. Secret, and never change it |
-| `CONTACT_EMAIL`          | Shown on the privacy page. A placeholder shows until it is set       |
+| Variable                 | Value                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------- |
+| `DEMO_MODE`              | `false`                                                                      |
+| `APP_URL`                | The domain, such as `https://example.up.railway.app`, with no path           |
+| `HEVY_CLIENT_ID`         | From the Hevy developer portal                                               |
+| `HEVY_CLIENT_SECRET`     | From the Hevy developer portal. Secret                                       |
+| `SESSION_ENCRYPTION_KEY` | A new key, not the one from your laptop. Secret, and never change it         |
+| `CONTACT_EMAIL`          | Optional. Shown on the privacy page, which links to GitHub Issues without it |
 
 `DATABASE_PATH` is already `/data/nemesis.db` in the `Dockerfile`. Changing the key makes
 every stored Hevy token unreadable, so everyone would have to connect again. 6. In the Hevy developer portal, set the redirect address to `<APP_URL>/api/hevy/callback`,
