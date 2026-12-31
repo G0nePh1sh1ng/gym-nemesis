@@ -6,7 +6,7 @@ import { isInviteToken, saveOAuthState, saveOpenedInvite } from "@/lib/hevy/sess
 /** A POST, so no link preview or prefetch can start a login. */
 export async function POST(request: Request) {
   if (getMissingOAuthConfiguration().length > 0) {
-    return NextResponse.redirect(new URL("/connect", request.url), 303);
+    return new Response(null, { status: 303, headers: { Location: "/connect" } });
   }
   // Set when signing in from an invite link, so the guest comes back to it.
   const form = await request.formData().catch(() => null);

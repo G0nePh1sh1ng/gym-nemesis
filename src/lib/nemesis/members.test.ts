@@ -132,7 +132,7 @@ describe("members", () => {
     expect(store.getTokens("ann")?.refreshToken).toBe("ann:1");
   });
 
-  it("deletes everything when Hevy ends the connection", async () => {
+  it("pauses a member Hevy refuses, and deletes them only after a week", async () => {
     const { revoked } = fakeHevy({
       ann: sampleWorkouts("you", now),
       bob: sampleWorkouts("rival", now),
@@ -142,11 +142,31 @@ describe("members", () => {
     await syncMember(store, "ann", { now });
     await syncMember(store, "bob", { now });
     ensureRival(store, "ann", now);
+    const cards = store.getCards("bob");
 
     revoked.add("bob");
-    await expect(syncMember(store, "bob", { now, force: true })).rejects.toBeInstanceOf(
-      ConnectionEndedError,
-    );
+    const refused = () => syncMember(store, "bob", { now, force: true });
+    await expect(refused()).rejects.toBeInstanceOf(ConnectionEndedError);
+    expect(store.getMember("bob")?.lostAt).toBe(now.getTime());
+    expect(store.getTokens("bob")).toBeNull();
+    expect(store.getCards("bob")).toEqual(cards);
+    await expect(refused()).rejects.toBeInstanceOf(ConnectionEndedError);
+
+    // Signing in again picks up where it stopped.
+    revoked.delete("bob");
+    vi.setSystemTime(now.getTime() + 6 * 86_400_000);
+    store.deleteLost();
+    store.saveLogin("bob", {
+      accessToken: "bob",
+      refreshToken: "bob:new",
+      expiresAt: Date.now() + 3_600_000,
+    });
+    await refused();
+    expect(store.getRivalry("ann")?.rivalId).toBe("bob");
+
+    store.markLost("bob");
+    vi.setSystemTime(Date.now() + 7 * 86_400_000);
+    store.deleteLost();
     expect(store.getMember("bob")).toBeNull();
     expect(store.getCards("bob")).toEqual([]);
     expect(store.getRivalry("ann")).toBeNull();
@@ -163,6 +183,23 @@ describe("members", () => {
     );
     await expect(syncMember(store, "ann", { now, force: true })).rejects.toThrow("429");
     expect(store.getCards("ann")).toHaveLength(75);
+
+    // An unclear answer to a token refresh is not a refusal either.
+    const unclear = [
+      () => Promise.reject(new TypeError("fetch failed")),
+      () => Promise.resolve(new Response("<html>", { status: 502 })),
+      () =>
+        Promise.resolve(Response.json({ error: "invalid_client" }, { status: 401 })),
+    ];
+    for (const answer of unclear) {
+      join("ann", true, -1);
+      vi.stubGlobal("fetch", vi.fn(answer));
+      await expect(syncMember(store, "ann", { now, force: true })).rejects.not.toThrow(
+        ConnectionEndedError,
+      );
+      expect(store.getMember("ann")?.lostAt).toBeNull();
+      expect(store.getTokens("ann")?.refreshToken).toBe("ann:start");
+    }
   });
 
   it("adds ratings to older cards once, without touching their scores", async () => {

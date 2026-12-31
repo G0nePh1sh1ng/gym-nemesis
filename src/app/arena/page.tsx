@@ -5,12 +5,18 @@ import { CopyTalk } from "@/components/copy-talk";
 import { AgreeFirst, Season } from "@/components/season";
 import { PageFrame } from "@/components/site-layout";
 import { Tape } from "@/components/tape";
-import { arenaHref, loadArena, parseArenaQuery, type Arena } from "@/lib/nemesis/arena";
+import {
+  arenaHref,
+  loadArena,
+  parseArenaQuery,
+  type Arena,
+  type ArenaQuery,
+} from "@/lib/nemesis/arena";
 import { weekLabel } from "@/lib/nemesis/calendar";
 import type { Bout, Round, Winner } from "@/lib/nemesis/fight";
 import { ATTRIBUTES } from "@/lib/nemesis/ratings";
 import type { WeekCard } from "@/lib/nemesis/score";
-import { decidingFactor, HEATS } from "@/lib/nemesis/trash-talk";
+import { decidingFactor, HEATS, talkBeforeFight } from "@/lib/nemesis/trash-talk";
 
 export const metadata: Metadata = { title: "Arena" };
 
@@ -167,7 +173,7 @@ export default async function ArenaPage({ searchParams }: PageProps<"/arena">) {
             </section>
           </>
         ) : (
-          <Waiting arena={arena} />
+          <Waiting arena={arena} query={query} />
         )}
 
         <Season
@@ -309,7 +315,7 @@ function weekFacts(card: WeekCard): string {
   return `${card.sessions} ${card.sessions === 1 ? "workout" : "workouts"}, usually ${card.usualSessions}`;
 }
 
-function Waiting({ arena }: { arena: Arena }) {
+function Waiting({ arena, query }: { arena: Arena; query: ArenaQuery }) {
   if (arena.opponent === "rival" && arena.live?.rival) {
     return (
       <section className="poster px-6 py-14 text-center">
@@ -325,17 +331,42 @@ function Waiting({ arena }: { arena: Arena }) {
     );
   }
   return (
-    <section className="poster px-6 py-14 text-center">
-      <h1 className="display text-4xl sm:text-6xl">Your nemesis is stretching</h1>
-      <p className="mx-auto mt-4 max-w-xl text-lg">
-        Your first fight needs about a month of regular workouts, so there is a normal
-        to beat. Your ghost turns up a few weeks after that. Log in Hevy as usual and
-        come back.
-      </p>
-      <Link className="button mt-6" href="/arena?sample=1">
-        Watch a sample fight
-      </Link>
-    </section>
+    <>
+      <section className="poster px-6 py-14 text-center">
+        <h1 className="display text-4xl sm:text-6xl">Your nemesis is stretching</h1>
+        <p className="mx-auto mt-4 max-w-xl text-lg">
+          Your first fight needs about a month of regular workouts, so there is a normal
+          to beat. Your ghost turns up a few weeks after that. Log in Hevy as usual and
+          come back.
+        </p>
+        <Link className="button mt-6" href="/arena?sample=1">
+          Watch a sample fight
+        </Link>
+      </section>
+      <section aria-labelledby="meanwhile" className="mt-10">
+        <h2 className="display text-3xl" id="meanwhile">
+          Your nemesis has a message
+        </h2>
+        <div className="mt-4 bg-blue p-6 text-xl leading-snug font-semibold text-white sm:p-8 sm:text-2xl">
+          {talkBeforeFight(arena.live?.you ?? null, query.heat).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+        <nav aria-label="Trash talk level" className="mt-4 flex">
+          {HEATS.map((heat) => (
+            <Link
+              aria-current={query.heat === heat}
+              className="choice capitalize"
+              href={arenaHref("/arena", query, { heat })}
+              key={heat}
+              scroll={false}
+            >
+              {heat}
+            </Link>
+          ))}
+        </nav>
+      </section>
+    </>
   );
 }
 
@@ -348,7 +379,9 @@ function LiveWeek({ arena, live }: { arena: Arena; live: NonNullable<Arena["live
       <p className="mt-1 text-ink-soft">
         {weekLabel(live.you.week)}. Judged on the days that have passed, and decided on
         Sunday night.
-        {arena.opponent === "ghost" ? " Your ghost already finished this one." : ""}
+        {arena.opponent === "ghost" && live.rival
+          ? " Your ghost already finished this one."
+          : ""}
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <LiveCorner card={live.you} color="text-red" name={arena.you} />

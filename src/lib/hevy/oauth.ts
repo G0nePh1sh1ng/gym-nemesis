@@ -13,7 +13,10 @@ export interface HevyLogin extends HevyTokens {
   username: string;
 }
 
-/** Hevy no longer accepts this connection, usually because the user removed it. */
+/**
+ * Hevy no longer accepts this connection. The user may have removed the app, or the
+ * refresh token was already used and its answer got lost. Hevy does not say which.
+ */
 export class ConnectionEndedError extends Error {
   constructor() {
     super("Hevy has ended this connection.");

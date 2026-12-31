@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -143,6 +143,36 @@ describe("season rules", () => {
     store.deleteMember("cat");
     expect(store.getSeasons("ann")).toEqual([]);
   });
+});
+
+it("does not bring back someone who left when an older backup is restored", () => {
+  const folder = mkdtempSync(join(tmpdir(), "nemesis-"));
+  const path = join(folder, "live.db");
+  const backup = join(folder, "backup.db");
+  let live = new NemesisStore(path);
+  for (const id of ["gone", "back", "stays"]) add(live, id);
+  live.close();
+  cpSync(path, backup);
+
+  vi.setSystemTime(Date.now() + 60_000);
+  live = new NemesisStore(path);
+  live.deleteMember("gone");
+  live.deleteMember("back");
+  vi.setSystemTime(Date.now() + 60_000);
+  add(live, "back");
+  live.close();
+  cpSync(path, join(folder, "newer.db"));
+
+  const names = () => {
+    const opened = new NemesisStore(path);
+    const found = ["gone", "back", "stays"].filter((id) => opened.getMember(id));
+    opened.close();
+    return found;
+  };
+  expect(names()).toEqual(["back", "stays"]);
+  cpSync(backup, path);
+  expect(names()).toEqual(["stays"]);
+  rmSync(folder, { recursive: true });
 });
 
 it("upgrades a database from before ratings, and asks before sharing more", () => {

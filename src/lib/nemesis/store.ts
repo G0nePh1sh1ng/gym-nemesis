@@ -1,6 +1,12 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { seal, unseal } from "@/lib/hevy/crypto";
@@ -25,6 +31,8 @@ export interface Member {
   /** First week with any training in the synced history. */
   firstWeek: string | null;
   syncedAt: number;
+  /** When Hevy stopped accepting the connection, or null while it works. */
+  lostAt: number | null;
 }
 
 export interface Rivalry {
@@ -43,6 +51,14 @@ export interface Invite {
 /** Raise this whenever a rival gets to see something new, so everyone is asked again. */
 const SHARE_TERMS = 2;
 const INVITE_LIFE_MS = 7 * 86_400_000;
+/**
+ * Hevy answers a removed app and a refresh token that was already used in the same way.
+ * So a refusal pauses a member, and only this long without a new sign-in deletes them.
+ */
+export const LOST_DAYS = 7;
+/** The privacy page names this number too. */
+const DELETION_LOG_DAYS = 90;
+const DAY_MS = 86_400_000;
 
 const SCHEMA = `
   PRAGMA journal_mode = WAL;
@@ -92,6 +108,8 @@ const ADDED_COLUMNS = [
   ["members", "share_terms", "INTEGER NOT NULL DEFAULT 1"],
   ["members", "matching", "INTEGER NOT NULL DEFAULT 1"],
   ["rivalries", "invited", "INTEGER NOT NULL DEFAULT 0"],
+  ["members", "lost_at", "INTEGER"],
+  ["members", "connected_at", "INTEGER NOT NULL DEFAULT 0"],
 ] as const;
 
 /**
@@ -100,8 +118,11 @@ const ADDED_COLUMNS = [
  */
 export class NemesisStore {
   private readonly db: DatabaseSync;
+  /** Names who was deleted, by hash, so restoring a backup cannot bring them back. */
+  private readonly deletionLog: string | null;
 
   constructor(path: string) {
+    this.deletionLog = path === ":memory:" ? null : `${resolve(path)}.deleted`;
     if (path !== ":memory:") {
       mkdirSync(dirname(resolve(path)), { recursive: true });
     }
@@ -113,15 +134,40 @@ export class NemesisStore {
         this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
       }
     }
+    this.repeatDeletions();
+    this.deleteLost();
+  }
+
+  /** Throws if the database cannot be read. */
+  check(): void {
+    this.db.prepare("SELECT 1 FROM members LIMIT 1").get();
   }
 
   saveLogin(userId: string, tokens: HevyTokens): void {
     this.db
       .prepare(
-        `INSERT INTO members (user_id, tokens) VALUES (?, ?)
-         ON CONFLICT (user_id) DO UPDATE SET tokens = excluded.tokens`,
+        `INSERT INTO members (user_id, tokens, connected_at) VALUES (?, ?, ?)
+         ON CONFLICT (user_id) DO UPDATE SET tokens = excluded.tokens,
+         connected_at = excluded.connected_at, lost_at = NULL`,
       )
-      .run(userId, seal(JSON.stringify(tokens)));
+      .run(userId, seal(JSON.stringify(tokens)), Date.now());
+  }
+
+  /** Drops the tokens, which no longer work, and hides the member from their rival. */
+  markLost(userId: string): void {
+    this.db
+      .prepare(
+        "UPDATE members SET tokens = '', lost_at = COALESCE(lost_at, ?) WHERE user_id = ?",
+      )
+      .run(Date.now(), userId);
+  }
+
+  /** Deletes everyone who has been without a connection for too long. */
+  deleteLost(): void {
+    this.db
+      .prepare("SELECT user_id FROM members WHERE lost_at <= ?")
+      .all(Date.now() - LOST_DAYS * DAY_MS)
+      .forEach((row) => this.deleteMember(String(row.user_id)));
   }
 
   getTokens(userId: string): HevyTokens | null {
@@ -228,6 +274,7 @@ export class NemesisStore {
       .prepare(
         `SELECT user_id, profile FROM members m
          WHERE user_id <> ?1 AND sharing_since IS NOT NULL AND matching = 1 AND profile IS NOT NULL
+           AND lost_at IS NULL
            AND ring_name IS NOT NULL
            AND NOT EXISTS (
              SELECT 1 FROM rivalries r
@@ -410,7 +457,10 @@ export class NemesisStore {
       .prepare("SELECT user_id FROM invites WHERE token_hash = ? AND expires_at > ?")
       .get(hash(token), Date.now());
     const member = row ? this.getMember(String(row.user_id)) : null;
-    return member?.sharing && member.sharesRatings && !this.getRivalry(member.userId)
+    return member?.sharing &&
+      member.sharesRatings &&
+      member.lostAt === null &&
+      !this.getRivalry(member.userId)
       ? member
       : null;
   }
@@ -441,9 +491,42 @@ export class NemesisStore {
   }
 
   deleteMember(userId: string): void {
+    // Written first, so a crash in between still ends with the member deleted.
+    if (this.deletionLog) {
+      appendFileSync(this.deletionLog, `${Date.now()} ${hash(userId)}\n`);
+    }
     this.db.prepare("DELETE FROM members WHERE user_id = ?").run(userId);
     // Empties the write-ahead log, so deleted rows do not linger in it.
     this.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+  }
+
+  /** After a restored backup, deletes again whoever left since it was made. */
+  private repeatDeletions(): void {
+    if (!this.deletionLog || !existsSync(this.deletionLog)) {
+      return;
+    }
+    const deletedAt = new Map<string, number>();
+    const lines = readFileSync(this.deletionLog, "utf8").split("\n").filter(Boolean);
+    // No backup is kept nearly this long, so older entries have done their job.
+    const recent = lines.filter(
+      (line) =>
+        Date.now() - Number(line.split(" ")[0]) < DELETION_LOG_DAYS * 86_400_000,
+    );
+    if (recent.length < lines.length) {
+      writeFileSync(this.deletionLog, recent.map((line) => `${line}\n`).join(""));
+    }
+    for (const line of recent) {
+      const [time, key] = line.split(" ");
+      deletedAt.set(key, Number(time));
+    }
+    const members = this.db.prepare("SELECT user_id, connected_at FROM members").all();
+    for (const { user_id, connected_at } of members) {
+      const time = deletedAt.get(hash(String(user_id)));
+      // Someone who signed in again after leaving is a member again.
+      if (time !== undefined && Number(connected_at) <= time) {
+        this.db.prepare("DELETE FROM members WHERE user_id = ?").run(user_id);
+      }
+    }
   }
 
   close(): void {
@@ -464,8 +547,8 @@ export class NemesisStore {
 }
 
 /** Links are looked up by hash, so the lookup never compares the secret itself. */
-function hash(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
+function hash(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
 }
 
 function toMember(row: Record<string, unknown>): Member {
@@ -481,14 +564,19 @@ function toMember(row: Record<string, unknown>): Member {
       row.profile === null ? null : (JSON.parse(String(row.profile)) as MatchProfile),
     firstWeek: row.first_week === null ? null : String(row.first_week),
     syncedAt: Number(row.synced_at),
+    lostAt: row.lost_at === null ? null : Number(row.lost_at),
   };
 }
 
 const globalStore = globalThis as { nemesisStore?: NemesisStore };
 
 export function getStore(): NemesisStore {
-  globalStore.nemesisStore ??= new NemesisStore(
-    process.env.DATABASE_PATH?.trim() || "./data/nemesis.db",
-  );
+  if (!globalStore.nemesisStore) {
+    const store = new NemesisStore(
+      process.env.DATABASE_PATH?.trim() || "./data/nemesis.db",
+    );
+    process.once("exit", () => store.close());
+    globalStore.nemesisStore = store;
+  }
   return globalStore.nemesisStore;
 }

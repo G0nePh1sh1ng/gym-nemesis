@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { isDemoMode } from "@/lib/hevy/config";
+import { HevyApiError } from "@/lib/hevy/api-client";
 import { ConnectionEndedError } from "@/lib/hevy/oauth";
 import { getSessionUserId } from "@/lib/hevy/session";
 import { addWeeks, localDay, weekOf } from "./calendar";
@@ -33,7 +34,7 @@ import {
   type Side,
 } from "./season";
 import { talkSeason, type SeasonTalk } from "./season-talk";
-import { getStore, type Member, type NemesisStore } from "./store";
+import { getStore, LOST_DAYS, type Member, type NemesisStore } from "./store";
 import { HEATS, talkTrash, type Heat, type TrashTalk } from "./trash-talk";
 
 export type Opponent = "rival" | "ghost";
@@ -132,7 +133,10 @@ export function getSeasonPartner(
 ): { rival: Member; canType: boolean } | null {
   const rivalry = store.getRivalry(member.userId);
   const rival = rivalry ? store.getMember(rivalry.rivalId) : null;
-  return rivalry && rival?.sharesRatings && member.sharesRatings
+  return rivalry &&
+    rival?.sharesRatings &&
+    rival.lostAt === null &&
+    member.sharesRatings
     ? { rival, canType: rivalry.invited }
     : null;
 }
@@ -153,15 +157,23 @@ export async function loadArena(query: ArenaQuery): Promise<Arena> {
   }
 
   const store = getStore();
+  store.deleteLost();
   let notice: string | null = null;
   try {
     await syncMember(store, member.userId, { now });
   } catch (error) {
     if (error instanceof ConnectionEndedError) {
-      redirect("/connect?error=connection_ended");
+      redirect("/connect?error=connection_lost");
     }
     console.error("Sync failed:", error instanceof Error ? error.message : "unknown");
-    notice = "Hevy could not be reached just now, so these are your last saved scores.";
+    const isLimited = error instanceof HevyApiError && error.status === 429;
+    const why = isLimited
+      ? "Hevy is limiting how fast we can read right now."
+      : "Hevy could not be reached just now.";
+    notice =
+      member.syncedAt > 0
+        ? `${why} These are your last saved scores.`
+        : `${why} Your workouts have not been read yet. Reload this page in ${isLimited ? "five minutes" : "a minute"}.`;
   }
 
   ensureRival(store, member.userId, now);
@@ -170,12 +182,16 @@ export async function loadArena(query: ArenaQuery): Promise<Arena> {
     try {
       await syncMember(store, rivalry.rivalId, { now });
     } catch {
-      // A rival's connection problem is theirs. Their saved cards still count, and if
-      // Hevy ended their connection the rivalry is gone when it is read again.
+      // A rival's connection problem is theirs. Their saved cards still count, unless
+      // Hevy refused the connection, which hides them until they sign in again.
     }
     rivalry = store.getRivalry(member.userId);
   }
   const rival = rivalry ? store.getMember(rivalry.rivalId) : null;
+  const isRivalPaused = rival !== null && rival.lostAt !== null;
+  if (isRivalPaused) {
+    notice ??= `${rival.ringName} has lost their connection to Hevy, so the fight is paused. It picks up where it stopped if they reconnect within ${LOST_DAYS} days.`;
+  }
 
   const side = (lifter: Member): Side => ({
     cards: store.getCards(lifter.userId),
@@ -190,7 +206,7 @@ export async function loadArena(query: ArenaQuery): Promise<Arena> {
     today: you.today,
     you: { name: member.ringName, cards: you.cards },
     rival:
-      rivalry && rival?.sharing && rival.ringName
+      rivalry && rival?.sharing && rival.ringName && !isRivalPaused
         ? {
             name: rival.ringName,
             cards: store

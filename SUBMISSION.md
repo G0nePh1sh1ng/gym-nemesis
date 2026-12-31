@@ -22,5 +22,5 @@ the trash talk.
 - [ ] Live link on a host with a persistent disk
 - [ ] Hevy app created with the `read-workout` scope, and review requested
 - [ ] Score, rating and season sharing between rivals described in the review request (terms clause 5)
-- [ ] Contact address added to the privacy page
+- [ ] `CONTACT_EMAIL` set, so the privacy page stops showing a placeholder
 - [x] Screenshots in `docs/screenshots/`

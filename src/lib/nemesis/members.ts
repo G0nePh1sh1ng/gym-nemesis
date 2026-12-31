@@ -18,7 +18,8 @@ const inFlight = new Map<string, Promise<void>>();
 
 /**
  * Brings a member's score cards up to date. Workouts are read, scored and dropped.
- * Throws ConnectionEndedError after deleting the member if Hevy ended the connection.
+ * Throws ConnectionEndedError if Hevy no longer accepts the connection. The member is
+ * then paused, not deleted, because Hevy's answer does not say why.
  */
 export function syncMember(
   store: NemesisStore,
@@ -43,6 +44,9 @@ async function runSync(
   const member = store.getMember(userId);
   if (!member?.ringName) {
     return;
+  }
+  if (member.lostAt !== null) {
+    throw new ConnectionEndedError();
   }
   const stored = store.getCards(userId);
   const today = localDay(now, member.timeZone);
@@ -147,7 +151,7 @@ async function getAccessToken(
     return fresh.accessToken;
   } catch (error) {
     if (error instanceof ConnectionEndedError) {
-      store.deleteMember(userId);
+      store.markLost(userId);
     }
     throw error;
   }
@@ -164,6 +168,7 @@ export function ensureRival(
     !member?.sharing ||
     !member.matching ||
     !member.profile ||
+    member.lostAt !== null ||
     store.getRivalry(userId)
   ) {
     return;

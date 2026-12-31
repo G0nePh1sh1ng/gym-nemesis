@@ -17,7 +17,7 @@ import {
 import { RATING_WEEKS } from "./ratings";
 import { sampleWorkouts } from "./sample";
 import { scoreWeek, scoreWeeks, toSessions, type WeekCard } from "./score";
-import { HEATS, talkTrash } from "./trash-talk";
+import { HEATS, talkBeforeFight, talkTrash } from "./trash-talk";
 
 const TODAY = "2026-12-29";
 const THIS_WEEK = "2026-12-28";
@@ -321,5 +321,16 @@ describe("sample fight and trash talk", () => {
     };
     expect(talkFor(false)).toContain("no legs");
     expect(talkFor(true)).not.toContain("legs");
+  });
+});
+
+describe("before the first fight", () => {
+  it("has something true to say to a new lifter at every heat", () => {
+    const card = { sessions: 1, sets: 14 } as WeekCard;
+    for (const heat of HEATS) {
+      expect(talkBeforeFight(card, heat).join(" ")).toContain("1 workout");
+      expect(talkBeforeFight(card, heat).join(" ")).toContain("14 sets");
+      expect(talkBeforeFight(null, heat).join(" ")).toContain("Nothing logged");
+    }
   });
 });

@@ -18,7 +18,11 @@ export async function GET(request: Request) {
   const query = parseArenaQuery(Object.fromEntries(url.searchParams));
   const { bout, talk, you, rival } = await loadArena(query);
   if (!bout || !talk) {
-    return Response.redirect(new URL(arenaHref("/arena", query), url), 303);
+    // Relative, because behind a host's proxy this server does not know its own address.
+    return new Response(null, {
+      status: 303,
+      headers: { Location: arenaHref("/arena", query) },
+    });
   }
 
   const isWeek = bout.period === "week";

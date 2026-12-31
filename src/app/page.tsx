@@ -41,6 +41,17 @@ export default function Home() {
           </div>
         </section>
 
+        <figure className="mt-10 bg-red p-6 text-white sm:p-10">
+          <blockquote className="text-2xl leading-snug font-semibold sm:text-4xl">
+            Zero workouts. The bar asked about you. I told it you moved to a farm
+            upstate.
+          </blockquote>
+          <figcaption className="mt-5">
+            What the winner gets to say when you skip a week, set to unhinged. Every
+            line is about something in the log.
+          </figcaption>
+        </figure>
+
         <ol className="mt-14 space-y-7">
           {STEPS.map((step) => (
             <li

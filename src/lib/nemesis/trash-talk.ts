@@ -217,6 +217,37 @@ const LINES: Line[] = [
   },
 ];
 
+/** For lifters without a first fight yet. The facts are this week's, like everywhere else. */
+export function talkBeforeFight(card: WeekCard | null, heat: Heat): string[] {
+  const done = card?.sessions ?? 0;
+  if (done === 0) {
+    return {
+      friendly: [
+        "Nothing logged this week. I am not worried about you, and that should worry you.",
+      ],
+      spicy: [
+        "Nothing logged this week. I have been matched against an empty chair, and the chair has better posture.",
+      ],
+      unhinged: [
+        "Nothing logged this week. I have written your retirement speech and I am stuck, because it needs a verb.",
+      ],
+    }[heat];
+  }
+  const sets = count(card!.sets, "set");
+  const workouts = count(done, "workout");
+  return {
+    friendly: [
+      `${workouts} and ${sets} this week. A lovely start. I will be needing a month of that.`,
+    ],
+    spicy: [
+      `${workouts}, ${sets}. I have seen longer commitments to a parking space. Come back when you have a normal for me to ruin.`,
+    ],
+    unhinged: [
+      `${workouts} and ${sets}. I wrote your name on my mirror in chalk. I am leaving room for the losses.`,
+    ],
+  }[heat];
+}
+
 const EXCUSES = [
   "The plates in this gym are heavier than normal plates. Everyone says so.",
   "Somebody was curling in the squat rack and I am a polite person.",

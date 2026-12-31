@@ -50,6 +50,7 @@ It starts with a sample fight and needs no account. Requires Node 24.
 | `HEVY_CLIENT_SECRET`     | From the Hevy developer portal. Server only.                  |
 | `SESSION_ENCRYPTION_KEY` | 32 random bytes in base64. Encrypts tokens and the cookie.    |
 | `DATABASE_PATH`          | Optional. Defaults to `./data/nemesis.db`.                    |
+| `CONTACT_EMAIL`          | Shown on the privacy page, or a placeholder without it.       |
 
 Make an encryption key:
 
@@ -62,12 +63,48 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 `node scripts/mock-hevy.mjs` runs a stand-in for Hevy's login and workout API with three
 made-up users, and prints the three `HEVY_*` URLs to set.
 
-## Hosting
+## Put it online (Railway Free)
 
-Members and scores live in one SQLite file, so the app needs **one server process with a
-disk that persists**. It will lose members on hosts that wipe the disk between requests,
-such as serverless platforms. Moving to a hosted database means replacing
-`src/lib/nemesis/store.ts` only.
+Members and scores live in one SQLite file, so the app needs **exactly one copy running,
+with a disk that lasts**. Never raise the number of replicas, and do not use a serverless
+host.
+
+1. In Railway, make a project from this repository. It finds the `Dockerfile` by itself.
+2. Add a volume to the service, mounted at `/data`. Do this before anyone signs in.
+3. Under Settings, set the healthcheck path to `/api/health` and keep replicas at 1.
+4. Under Networking, generate a domain.
+5. Add these variables:
+
+| Variable                 | Value                                                                |
+| ------------------------ | -------------------------------------------------------------------- |
+| `DEMO_MODE`              | `false`                                                              |
+| `APP_URL`                | The domain, such as `https://example.up.railway.app`, with no path   |
+| `HEVY_CLIENT_ID`         | From the Hevy developer portal                                       |
+| `HEVY_CLIENT_SECRET`     | From the Hevy developer portal. Secret                               |
+| `SESSION_ENCRYPTION_KEY` | A new key, not the one from your laptop. Secret, and never change it |
+| `CONTACT_EMAIL`          | Shown on the privacy page. A placeholder shows until it is set       |
+
+`DATABASE_PATH` is already `/data/nemesis.db` in the `Dockerfile`. Changing the key makes
+every stored Hevy token unreadable, so everyone would have to connect again. 6. In the Hevy developer portal, set the redirect address to `<APP_URL>/api/hevy/callback`,
+and the webhook, if you use it, to `<APP_URL>/api/hevy/webhook`. 7. Open `<APP_URL>/api/health`. It answers `{"status":"ok"}` when the settings are there, the
+volume is attached and the database works.
+
+**What to expect on the free plan.** The service sleeps after some quiet minutes, and the
+first visit after that can be slow or show a 502 once. Every deploy is a short outage,
+because two copies must never share the volume. Memory is capped at 0.5 GB, and the
+`Dockerfile` limits Node's heap to 256 MB to stay inside it.
+
+### Backup and restore
+
+`pnpm backup`, or `node scripts/backup.mjs` inside the container, writes a consistent copy to
+`backups/` beside the database while the app keeps running, checks it, and removes copies
+older than a week. That copy is on the same volume, so it helps against a bad change and not
+against losing the volume. For that, use the volume's own Backups tab in Railway with the
+daily schedule, which keeps copies for six days. Do not use the weekly or monthly schedule:
+the privacy page promises that backups are gone within a week.
+
+To restore, follow the steps at the top of `scripts/backup.mjs`. Anyone who left after the
+copy was made is deleted again when the app starts.
 
 ## How a week is scored
 

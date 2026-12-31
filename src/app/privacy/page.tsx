@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Contact } from "@/components/contact";
 import { SharingTerms } from "@/components/sharing-terms";
 import { PageFrame } from "@/components/site-layout";
+import { LOST_DAYS } from "@/lib/nemesis/store";
 
 export const metadata: Metadata = { title: "Privacy" };
 
@@ -58,8 +60,32 @@ export default function PrivacyPage() {
           <Link className="text-link" href="/join">
             your corner
           </Link>{" "}
-          and it is removed right away. If you remove the app inside Hevy instead, we
-          delete your data the next time we try to read from Hevy and are refused.
+          and it is removed right away. If you remove the app inside Hevy instead, the
+          next time we try to read and are refused we delete your Hevy tokens, pause
+          your fights and hide you from your rival. Everything else is deleted{" "}
+          {LOST_DAYS} days later, unless you connect again. The pause is there because
+          Hevy can also refuse us by accident.
+        </p>
+        <p>
+          Backup copies are deleted within a week. So that a restored backup cannot
+          bring you back, we keep a scrambled code of your Hevy user ID and the time you
+          left for 90 days.
+        </p>
+
+        <h2>Who else handles it</h2>
+        <p>
+          Railway hosts the app and its disk, which can be outside your country. It also
+          keeps a short log of requests, such as the time and address of a page. Your
+          rival sees what is listed above. Nobody else receives anything.
+        </p>
+
+        <h2>Your rights</h2>
+        <p>
+          We use your data only because you agreed: to scoring when you connected, and
+          to sharing in your corner. You can withdraw either there at any time. You can
+          also ask for a copy, a correction or deletion, or complain to your local data
+          protection authority. Write to <Contact />. This app is for people aged 16 or
+          over.
         </p>
 
         <h2>Cookies</h2>
